@@ -148,6 +148,7 @@ interface State {
   // money
   collect: (customerId: string, amount: number, by: string, orderId?: string, mode?: Payment["mode"], cheque?: { no: string; bank: string; date: string }) => void;
   chequeAction: (ids: string[], action: "deposit" | "clear" | "bounce", by: string, note?: string) => string | undefined;
+  confirmLoaded: (tripId: string, by: string) => void;
   setPromise: (customerId: string, date: string, amount: number, by: string) => void;
   addFollowUp: (customerId: string, text: string, by: string) => void;
 
@@ -594,6 +595,13 @@ export const useStore = create<State>()(
           activity: log(s, `${by} marked ${sel.length} cheque${sel.length > 1 ? "s" : ""} ${next}${slipNo ? ` (slip ${slipNo})` : ""}: ${names}${action === "bounce" ? ". Amount put back on the customer's account" : ""}`),
         });
         return slipNo;
+      },
+
+      confirmLoaded: (tripId, by) => {
+        const s = get();
+        const t = s.trips.find((x) => x.id === tripId);
+        if (!t) return;
+        set({ trips: s.trips.map((x) => (x.id === tripId ? { ...x, loadedBy: by, loadedAt: Date.now() } : x)), activity: log(s, `${by} confirmed ${t.folio} is loaded on the truck`) });
       },
 
       setPromise: (customerId, date, amount, by) => {
@@ -1180,8 +1188,8 @@ export const useStore = create<State>()(
       setBookerTarget: (id, target) => set((s) => ({ users: s.users.map((u) => (u.id === id ? { ...u, target } : u)) })),
     }),
     {
-      name: "zarie-dms-v13",
-      version: 13,
+      name: "zarie-dms-v14",
+      version: 14,
       // The signed-in user belongs to this tab only; the business data is shared by every tab.
       partialize: (s) => Object.fromEntries(Object.entries(s).filter(([k]) => k !== "userId")) as unknown as State,
     }
@@ -1234,6 +1242,6 @@ export type { Role };
 // Keep open tabs in step: when another tab changes the data, pick it up straight away.
 if (typeof window !== "undefined") {
   window.addEventListener("storage", (e) => {
-    if (e.key === "zarie-dms-v13") useStore.persist.rehydrate();
+    if (e.key === "zarie-dms-v14") useStore.persist.rehydrate();
   });
 }

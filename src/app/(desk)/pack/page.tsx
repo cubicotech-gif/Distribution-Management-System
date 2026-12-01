@@ -48,7 +48,6 @@ export default function Pack() {
   };
   const sign = async () => {
     if (!cur) return;
-    if (sameUser && !(await ask({ title: "You picked this order yourself", body: "Normally a second person checks the packing. Continue anyway?", confirm: "Sign off anyway" }))) return;
     run(() => { pack(cur.id, n, note[cur.id] ?? "", by); toast(`${cur.folio} packed and checked. Back office can invoice it`); });
   };
 

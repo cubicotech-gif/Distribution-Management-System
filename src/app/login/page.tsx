@@ -13,7 +13,7 @@ const DESC: Record<string, string> = {
   admin: "Read-only dashboards, approvals for exceptions, reports, team targets",
   sales: "Orders, invoices, recovery, trip settlement, customers and prices",
   warehouse: "Receive and count, pick by expiry, load trucks, inspect returns",
-  storekeeper: "Everything in the warehouse: inbound, putaway, counts, returns, stock",
+  storekeeper: "Receive, put away, count, pick and pack orders, load trucks, handle returns",
   picker: "Picks and packs orders. Other screens are view only",
   loader: "Loads trucks and dispatches. Other screens are view only",
   purchasing: "Reorder planner, factory POs, GRN approval, supplier returns",

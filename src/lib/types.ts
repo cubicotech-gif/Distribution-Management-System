@@ -165,6 +165,8 @@ export interface Trip {
   settledBy?: string;
   seal?: string;
   gatePass?: string;
+  loadedBy?: string; // driver confirmed the goods are on his truck
+  loadedAt?: number;
 }
 
 export interface PurchaseLine {

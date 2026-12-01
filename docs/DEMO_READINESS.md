@@ -130,7 +130,7 @@ Built department by department. Nothing moves to the next department until the c
 - ✅ Warehouse-scoped search (Ctrl+K): products, batches, bins, GRNs, challans and orders. Customers and prices are not shown to warehouse staff
 - ✅ Touch mode: bigger buttons and inputs for tablets, switched on automatically on touch screens, remembered per device
 - ✅ Shift handover notes with "important" flag, one-click "add today's numbers", and read receipts per person
-- ✅ Warehouse roles: Storekeeper (everything), Picker (pick and pack), Loader (dispatch). Other screens are view-only with a banner saying so; each role lands on its own home screen
+- ✅ One Warehouse login that does everything (receive, put away, count, pick, pack, load, returns). The role matrix still exists in code if separate logins are wanted later
 - ⬜ Camera barcode scanning (typed codes only)
 
 ## C. Back Office (orders, billing, accounts, masters)
@@ -142,6 +142,12 @@ Built department by department. Nothing moves to the next department until the c
 - ✅ Customer ledger CSV export, day book, cash book (all with CSV)
 - ✅ Trip settlement: reason and responsible person required for any cash difference, printable cash handover slip
 - 🟡 Masters (customers, products, routes, price lists, schemes, suppliers, change log). ⬜ Booker and staff master, customer groups, GPS location
+
+## C2. Order flow alignment (booker to delivery)
+- ✅ Booker app: orders show a five-step progress bar (booked, approved, packed, on the road, delivered), a plain-language reason for where it is waiting, and a full history per order
+- ✅ Back Office: orders grouped by booker with counts and totals, "Approve clean" per booker (skips credit, stock and blocked-customer problems), customer record panel (balance, overdue, last payments, bounced cheques, promises, holds, last note) next to the Approve button
+- ✅ Delivery app: invoices waiting for a load sheet, then "Collect from the warehouse" list for the assigned trip with "Goods are on my truck"; warehouse dispatch screen shows "driver confirmed"
+- ✅ Demo seed dates are relative to today (expiries never go stale)
 
 ## D. Purchasing
 - 🟡 Reorder planner and POs. ⬜ PO approval limits, PO edit/cancel, expected delivery date, PO print/PDF/WhatsApp

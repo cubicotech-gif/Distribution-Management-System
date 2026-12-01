@@ -27,6 +27,7 @@ function Orders() {
 
   const [tab, setTab] = useState<Tab>("all");
   const [q, setQ] = useState("");
+  const [group, setGroup] = useState(true);
   const [sel, setSel] = useState<string | null>(params.get("id"));
   const [creating, setCreating] = useState(params.get("new") === "1");
   const search = useRef<HTMLInputElement>(null);
@@ -54,8 +55,12 @@ function Orders() {
       if (ql && !(o.folio + c.name + (o.invoiceNo ?? "")).toLowerCase().includes(ql)) return false;
       void chk;
       return true;
+    }).sort((a, b) => {
+      if (!group) return 0;
+      const ba = users.find((u) => u.id === a.o.bookerId)?.name ?? "", bb = users.find((u) => u.id === b.o.bookerId)?.name ?? "";
+      return ba.localeCompare(bb) || b.o.createdAt - a.o.createdAt;
     });
-  }, [enriched, tab, q]);
+  }, [enriched, tab, q, group, users]);
 
   const cur = list.find((e) => e.o.id === sel) ?? list[0];
 
@@ -132,14 +137,27 @@ function Orders() {
               <input ref={search} className="field" style={{ paddingLeft: 32 }} placeholder="Filter orders…  ( / )" value={q} onChange={(e) => setQ(e.target.value)}
                 onKeyDown={(e) => e.key === "Escape" && (e.target as HTMLElement).blur()} />
             </div>
+            <button className={`btn ${group ? "btn-primary" : ""}`} title="Group the list by booker" aria-pressed={group} onClick={() => setGroup(!group)}>By booker</button>
             {!isOwner && <button className="btn btn-primary" onClick={() => setCreating(true)}><Plus size={14} /> New <Kbd>N</Kbd></button>}
           </div>
           <div className="min-h-0 flex-1 overflow-auto">
             {list.length === 0 && <Empty title="No orders here" hint="Try another view or clear the filter" />}
             {list.map(({ o, c, chk }, idx) => {
               const bk = users.find((u) => u.id === o.bookerId);
+              const first = group && (idx === 0 || list[idx - 1].o.bookerId !== o.bookerId);
+              const mineList = first ? list.filter((x) => x.o.bookerId === o.bookerId) : [];
+              const clean = mineList.filter((x) => x.o.status === "booked" && !x.chk.over && !x.chk.short.length && x.c.status !== "blocked");
               return (
-                <button id={`row-${o.id}`} key={o.id} onClick={() => setSel(o.id)}
+                <div key={o.id}>
+                {first && (
+                  <div className="sticky top-0 z-10 flex items-center gap-2 border-b border-line bg-panel2 px-3 py-1.5">
+                    <Avatar initials={bk?.initials ?? "—"} size={20} tone={bk ? users.indexOf(bk) : 0} />
+                    <span className="text-[12px] font-bold">{bk?.name ?? "Office order"}</span>
+                    <span className="num text-[11px] text-ink3">{mineList.length} order{mineList.length > 1 ? "s" : ""} · Rs. {fmt(mineList.reduce((a, x) => a + orderTotal(x.o), 0))}</span>
+                    {!isOwner && clean.length > 0 && <button className="btn ml-auto h-6 px-2 text-[11px]" title="Approves only orders with no credit, stock or block problems" onClick={() => { clean.forEach((x) => approve(x.o.id, by)); toast(`${clean.length} clean order${clean.length > 1 ? "s" : ""} from ${bk?.name} approved`); }}>Approve clean ({clean.length})</button>}
+                  </div>
+                )}
+                <button id={`row-${o.id}`} onClick={() => setSel(o.id)}
                   className={`row-hover flex w-full items-center gap-3 border-b border-line px-3 py-2.5 text-left ${cur?.o.id === o.id ? "row-sel" : ""} ${idx === 0 ? "slidein" : ""}`}>
                   <Avatar initials={bk?.initials ?? "—"} size={30} tone={bk ? users.indexOf(bk) : 0} />
                   <div className="min-w-0 flex-1">
@@ -155,6 +173,7 @@ function Orders() {
                     <StatusChip status={o.status} packed={o.packed} held={!!o.pickHold} />
                   </div>
                 </button>
+                </div>
               );
             })}
           </div>

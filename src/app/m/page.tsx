@@ -4,8 +4,8 @@ import { useRouter } from "next/navigation";
 import { Route as RouteIcon, ClipboardList, Boxes, Truck, Wallet, LogOut, Moon, Sun, ChevronLeft, Minus, Plus, MapPin } from "lucide-react";
 import { useStore, useUser } from "@/lib/store";
 import { applySchemes, available, creditUsedPct, fmt, lineNet, orderTotal, totals, ago, unitRate } from "@/lib/calc";
-import type { Customer, Line, Product, ReturnReason, Unit } from "@/lib/types";
-import { Avatar, ConfirmHost, CreditMeter, Meter, StatusChip, Thumb, Toaster, ViewSwitch, toast, useHydrated, useViewMode } from "@/components/ui";
+import type { Customer, Line, Order, OrderStatus, Product, ReturnReason, Unit } from "@/lib/types";
+import { Avatar, ConfirmHost, CreditMeter, Meter, StatusChip, Thumb, Toaster, statusLabel, ViewSwitch, toast, useHydrated, useViewMode } from "@/components/ui";
 import { useTheme } from "@/components/AppShell";
 
 type Tab = "route" | "orders" | "stock" | "trip" | "collect";
@@ -256,21 +256,79 @@ function NewOrderM({ customerId, onBack, onDone }: { customerId: string; onBack:
   );
 }
 
+const STAGES: { st: OrderStatus[]; l: string }[] = [
+  { st: ["booked", "hold"], l: "Booked" }, { st: ["approved"], l: "Approved" }, { st: ["picked"], l: "Packed" }, { st: ["invoiced"], l: "On the road" }, { st: ["delivered", "paid"], l: "Delivered" },
+];
+
 function OrdersView() {
   const user = useUser()!;
   const orders = useStore((s) => s.orders);
   const customers = useStore((s) => s.customers);
-  const mine = orders.filter((o) => user.role === "booker" ? o.bookerId === user.id : ["invoiced", "delivered", "paid"].includes(o.status));
+  const users = useStore((s) => s.users);
+  const products = useStore((s) => s.products);
+  const [open, setOpen] = useState<string | null>(null);
+  const [f, setF] = useState<"active" | "done" | "all">("active");
+  const isBooker = user.role === "booker";
+  const mine = orders.filter((o) => (isBooker ? o.bookerId === user.id : ["invoiced", "delivered", "paid"].includes(o.status))).sort((a, b) => b.createdAt - a.createdAt);
+  const isDone = (o: Order) => o.status === "delivered" || o.status === "paid" || o.status === "cancelled";
+  const list = isBooker ? mine.filter((o) => (f === "all" ? true : f === "done" ? isDone(o) : !isDone(o))) : mine;
+  const nActive = mine.filter((o) => !isDone(o)).length;
+  const why = (o: Order) => {
+    if (o.status === "hold") return o.needsOwner ? "Waiting for the owner to approve credit or discount" : "On hold with the back office. They will call you";
+    if (o.status === "booked") return "Waiting for the back office to check the customer";
+    if (o.status === "approved") return o.pickHold ? "Warehouse is holding it. Back office is checking the customer" : "Warehouse is picking and packing";
+    if (o.status === "picked") return o.packed === false ? "Warehouse is packing" : "Packed. Back office will invoice it";
+    if (o.status === "invoiced") return "Invoiced. Truck is loading or on the road";
+    if (o.status === "delivered") return "Delivered. Payment due";
+    if (o.status === "paid") return "Delivered and paid";
+    return "Cancelled";
+  };
   return (
     <div className="space-y-2.5 p-4">
-      <div className="text-[18px] font-bold">{user.role === "booker" ? "My orders" : "Invoices"}</div>
-      {mine.map((o) => (
-        <div key={o.id} className="panel flex items-center gap-3 p-3.5">
-          <div className="min-w-0 flex-1"><div className="truncate font-semibold">{customers.find((c) => c.id === o.customerId)?.name}</div><div className="num text-[11px] text-ink3">{o.invoiceNo ?? o.folio} · {ago(o.createdAt)}</div></div>
-          <div className="flex flex-col items-end gap-1"><span className="num font-semibold">{fmt(orderTotal(o))}</span><StatusChip status={o.status} /></div>
+      <div className="text-[18px] font-bold">{isBooker ? "My orders" : "Invoices"}</div>
+      {isBooker && (
+        <div className="flex gap-2">
+          {([["active", `In progress (${nActive})`], ["done", "Delivered"], ["all", "All"]] as const).map(([k, l]) => <button key={k} onClick={() => setF(k)} className={`btn h-9 flex-1 justify-center ${f === k ? "btn-primary" : ""}`}>{l}</button>)}
         </div>
-      ))}
-      {mine.length === 0 && <div className="py-12 text-center text-ink3">Nothing yet</div>}
+      )}
+      {list.map((o) => {
+        const cur = Math.max(0, STAGES.findIndex((s) => s.st.includes(o.status)));
+        const bad = o.status === "hold" || o.status === "cancelled";
+        return (
+          <div key={o.id} className="panel overflow-hidden">
+            <button className="flex w-full items-center gap-3 p-3.5 text-left" onClick={() => setOpen(open === o.id ? null : o.id)} aria-expanded={open === o.id}>
+              <div className="min-w-0 flex-1"><div className="truncate font-semibold">{customers.find((c) => c.id === o.customerId)?.name}</div><div className="num text-[11px] text-ink3">{o.invoiceNo ?? o.folio} · {ago(o.createdAt)}</div></div>
+              <div className="flex flex-col items-end gap-1"><span className="num font-semibold">{fmt(orderTotal(o))}</span><StatusChip status={o.status} packed={o.packed} held={!!o.pickHold} /></div>
+            </button>
+            {isBooker && (
+              <div className="px-3.5 pb-3">
+                <div className="flex items-center">
+                  {STAGES.map((s, i) => (
+                    <div key={s.l} className="flex flex-1 items-center last:flex-none">
+                      <span className={`grid h-4 w-4 shrink-0 place-items-center rounded-full text-[9px] font-bold ${i < cur || (i === cur && o.status === "paid") ? "bg-accent text-white" : i === cur ? (bad ? "bg-[var(--bad-fg)] text-white" : "bg-accent text-white ring-4 ring-[var(--accentsoft)]") : "bg-[var(--mute-bg)] text-ink3"}`}>{i < cur ? "✓" : i + 1}</span>
+                      {i < STAGES.length - 1 && <span className={`mx-1 h-0.5 flex-1 rounded ${i < cur ? "bg-accent" : "bg-[var(--mute-bg)]"}`} />}
+                    </div>
+                  ))}
+                </div>
+                <div className="mt-1.5 flex justify-between text-[9.5px] font-semibold uppercase tracking-wide text-ink3">{STAGES.map((s) => <span key={s.l}>{s.l}</span>)}</div>
+                <div className={`mt-2 text-[12px] ${bad ? "font-semibold text-[var(--bad-fg)]" : "text-ink2"}`}>{why(o)}</div>
+              </div>
+            )}
+            {open === o.id && (
+              <div className="border-t border-line bg-[var(--hover)] px-3.5 py-3 text-[12px]">
+                <div className="th mb-1">What happened</div>
+                {[...o.trail].reverse().map((t, i) => (
+                  <div key={i} className="flex justify-between gap-2 py-0.5"><span>{statusLabel(t.status)}<span className="text-ink3"> · {users.find((u) => u.initials === t.by)?.name ?? t.by}</span></span><span className="num text-ink3">{new Date(t.at).toLocaleString("en-GB", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" })}</span></div>
+                ))}
+                {o.note && <div className="mt-1.5 italic text-ink2">Note: {o.note}</div>}
+                <div className="th mb-1 mt-2">Items</div>
+                {o.lines.map((l, k) => <div key={k} className="flex justify-between py-0.5"><span>{products.find((p) => p.id === l.productId)?.name}</span><span className="num font-semibold">{l.qty} {l.unit}</span></div>)}
+              </div>
+            )}
+          </div>
+        );
+      })}
+      {list.length === 0 && <div className="py-12 text-center text-ink3">{isBooker ? (f === "active" ? "Nothing in progress. Book an order from the Route tab." : "Nothing here yet") : "Nothing yet"}</div>}
     </div>
   );
 }
@@ -309,11 +367,28 @@ function TripView() {
   const todo = stops.filter((o) => o.status === "invoiced");
   const done = stops.filter((o) => o.status !== "invoiced");
   const waiting = myTrips.filter((t) => t.status === "loading");
+  const confirmLoaded = useStore((s) => s.confirmLoaded);
+  const unassigned = orders.filter((o) => o.status === "invoiced" && !trips.some((t) => t.orderIds.includes(o.id)));
   const rOrder = orders.find((o) => o.id === ret);
   return (
     <div className="space-y-3 p-4">
       <div><div className="th">Trip sheet · {out[0]?.folio ?? "no trip"}</div><div className="text-[20px] font-bold">{todo.length} deliveries to go</div></div>
-      {waiting.length > 0 && <div className="rounded-xl border border-line bg-panel p-3 text-xs text-ink2">{waiting[0].folio} is being loaded at the warehouse. You will see the stops when it is dispatched.</div>}
+      {waiting.map((t) => {
+        const os = t.orderIds.map((id) => orders.find((o) => o.id === id)!).filter(Boolean);
+        return (
+          <div key={t.id} className="panel p-3.5">
+            <div className="flex items-center justify-between"><div><div className="th">Collect from the warehouse</div><div className="num font-bold">{t.folio} · {t.vehicle}</div></div>{t.loadedAt ? <span className="chip chip-ok">Loaded ✓</span> : <span className="chip chip-warn">Being loaded</span>}</div>
+            <div className="mt-2 divide-y divide-line text-[13px]">{[...os].reverse().map((o) => <div key={o.id} className="flex justify-between py-1.5"><span className="truncate">{customers.find((x) => x.id === o.customerId)?.name}<span className="num ml-2 text-[11px] text-ink3">{o.invoiceNo}</span></span><span className="num text-ink2">{o.cartons ?? "—"} ctn</span></div>)}</div>
+            <div className="mt-1 text-[11px] text-ink3">Listed in loading order. The last customer is loaded first, the first customer is loaded last.</div>
+            {!t.loadedAt && <button className="btn btn-primary mt-3 h-12 w-full justify-center text-[15px]" onClick={() => { confirmLoaded(t.id, user.initials); toast("Marked as loaded. Waiting for the warehouse to release the truck"); }}>Goods are on my truck ✓</button>}
+            {t.loadedAt && <div className="mt-2 text-xs text-ink2">You will see the stops here when the warehouse releases the truck.</div>}
+          </div>
+        );
+      })}
+      {unassigned.length > 0 && (
+        <div className="panel p-3.5"><div className="th">Invoiced, waiting for a load sheet</div><div className="mt-1 text-[13px] text-ink2">{unassigned.length} invoice{unassigned.length > 1 ? "s" : ""} ready for delivery. The warehouse will create the load sheet and assign a truck.</div>
+          <div className="mt-2 divide-y divide-line text-[13px]">{unassigned.map((o) => <div key={o.id} className="flex justify-between py-1.5"><span className="truncate">{customers.find((x) => x.id === o.customerId)?.name}</span><span className="num text-ink3">{o.invoiceNo}</span></div>)}</div></div>
+      )}
       {todo.map((o, i) => {
         const c = customers.find((x) => x.id === o.customerId)!;
         return (

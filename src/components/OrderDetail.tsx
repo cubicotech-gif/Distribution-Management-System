@@ -2,10 +2,10 @@
 import { Check, Printer } from "lucide-react";
 import { useState } from "react";
 import { useStore, useUser } from "@/lib/store";
-import { ago, available, clock, fmt, lineNet, money, orderTotal, pcsOf, STEPS, STEP_LABEL, totals } from "@/lib/calc";
+import { ago, available, clock, fmt, lineNet, money, orderTotal, overdueAmount, pcsOf, STEPS, STEP_LABEL, totals, unpaidOrders } from "@/lib/calc";
 import { rupeesInWords } from "@/lib/words";
 import { checkOrder } from "@/lib/check";
-import type { Order, ReturnReason } from "@/lib/types";
+import type { Customer, Order, ReturnReason } from "@/lib/types";
 import MasterForm from "./MasterForm";
 import { AgingBar, Avatar, CreditMeter, Kbd, Modal, Spinner, StatusChip, Thumb, ask, toast, useBusy } from "./ui";
 
@@ -142,6 +142,38 @@ export function ReturnModal({ o, onClose }: { o: Order; onClose: () => void }) {
   );
 }
 
+function CustomerSnapshot({ c, orderId }: { c: Customer; orderId: string }) {
+  const orders = useStore((s) => s.orders);
+  const payments = useStore((s) => s.payments);
+  const [open, setOpen] = useState(true);
+  const over = overdueAmount(orders, c);
+  const openInv = unpaidOrders(orders, c.id).length;
+  const pays = payments.filter((p) => p.customerId === c.id).slice(0, 3);
+  const bounced = payments.filter((p) => p.customerId === c.id && p.cheque?.status === "bounced").length;
+  const past = orders.filter((x) => x.customerId === c.id && x.id !== orderId && x.status !== "cancelled").sort((a, b) => b.createdAt - a.createdAt);
+  const lastHold = c.holdLog?.[0];
+  const todayIso = new Date().toISOString().slice(0, 10);
+  return (
+    <div className="mt-3 rounded-xl border border-line bg-panel2 px-3 py-2.5 text-[12px]">
+      <button className="flex w-full items-center justify-between" onClick={() => setOpen(!open)} aria-expanded={open}><span className="font-bold">Customer record · check before approving</span><span className="text-ink3">{open ? "Hide" : "Show"}</span></button>
+      {open && (
+        <div className="mt-2 grid grid-cols-2 gap-x-6 gap-y-1.5">
+          <div className="flex justify-between"><span className="text-ink2">Owes us</span><b className="num">Rs. {fmt(c.balance)}</b></div>
+          <div className="flex justify-between"><span className="text-ink2">Credit limit</span><b className="num">{c.type === "cash" ? "Cash customer" : `Rs. ${fmt(c.creditLimit)}`}</b></div>
+          <div className="flex justify-between"><span className="text-ink2">Overdue past terms</span><b className={`num ${over > 0 ? "text-[var(--bad-fg)]" : ""}`}>{over > 0 ? `Rs. ${fmt(over)}` : "None"}</b></div>
+          <div className="flex justify-between"><span className="text-ink2">Open invoices</span><b className="num">{openInv}{c.oldestDue > 0 ? ` · oldest ${c.oldestDue}d` : ""}</b></div>
+          <div className="flex justify-between"><span className="text-ink2">Last order</span><b className="num">{past[0] ? ago(past[0].createdAt) : "First order"}</b></div>
+          <div className="flex justify-between"><span className="text-ink2">Bounced cheques</span><b className={`num ${bounced ? "text-[var(--bad-fg)]" : ""}`}>{bounced}</b></div>
+          <div className="col-span-2 flex justify-between"><span className="text-ink2">Last payments</span><span className="num text-right">{pays.length ? pays.map((p) => `${fmt(p.amount)} ${p.mode}, ${ago(p.at)}`).join(" · ") : "No payment on record"}</span></div>
+          {c.promise && <div className="col-span-2"><span className={`chip ${c.promise.date < todayIso ? "chip-bad" : "chip-info"}`}>{c.promise.date < todayIso ? "Missed promise" : "Promise"}: Rs. {fmt(c.promise.amount)} by {c.promise.date}</span></div>}
+          {lastHold && <div className="col-span-2 text-ink2">Last credit {lastHold.action === "hold" ? "hold" : "release"}: {lastHold.reason} ({ago(lastHold.at)})</div>}
+          {c.followUps?.[0] && <div className="col-span-2 italic text-ink2">Last recovery note: “{c.followUps[0].text}”</div>}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export default function OrderDetail({ o, primary }: { o: Order; primary?: { label: string; run: () => void } }) {
   const customers = useStore((s) => s.customers);
   const products = useStore((s) => s.products);
@@ -207,6 +239,7 @@ export default function OrderDetail({ o, primary }: { o: Order; primary?: { labe
         {o.pickHold && o.status === "approved" && <div className="mt-3 rounded-xl border border-[var(--bad-fg)] bg-[var(--bad-bg)] px-3 py-2 text-[12px] text-[var(--bad-fg)]"><b>Pick on hold.</b> The warehouse cannot pick this order. {o.pickHold}</div>}
         {o.backorderOf && <div className="mt-3 flex flex-wrap items-center gap-2 rounded-xl border border-line bg-panel2 px-3 py-2 text-[12px] text-ink2"><span className="chip chip-info">Backorder of {o.backorderOf}</span>{o.status === "booked" && (chk.short.length === 0 ? <span className="chip chip-ok">Stock is available now. You can approve it.</span> : <span className="chip chip-warn">Waiting for stock</span>)}</div>}
         {c.termsNote && <div className="mt-3 rounded-xl border border-line bg-panel2 px-3 py-2 text-[12px] text-ink2"><b>Special terms for this customer:</b> {c.termsNote}{c.maxDiscount !== undefined && <> · discount limit {c.maxDiscount}%</>}</div>}
+        {editable && <CustomerSnapshot c={c} orderId={o.id} />}
         {o.cancelPending && <div className="mt-3 rounded-xl border border-[var(--warn-fg)] bg-[var(--warn-bg)] px-3 py-2 text-[12px] text-[var(--warn-fg)]"><b>Invoice cancellation is waiting for the owner.</b></div>}
         {o.needsOwner && (
           <div className="mt-3 rounded-xl border border-[var(--warn-fg)] bg-[var(--warn-bg)] px-3 py-2 text-[12px] text-[var(--warn-fg)]">

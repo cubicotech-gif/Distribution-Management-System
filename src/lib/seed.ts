@@ -1,11 +1,12 @@
 import type { Allocation, Bin, CreditNote, Handover, Customer, Grn, Order, Payment, PriceList, Product, PurchaseOrder, User, Line, OrderStatus, Stamp, ReturnNote, Route, Scheme, StockEntry, Supplier, Trip } from "./types";
 
+// Expiry months are relative to today so the demo never goes stale: mo(0) is this month, mo(-1) last month.
+const mo = (n: number) => { const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() + n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`; };
+
 export const USERS: User[] = [
   { id: "u-admin", name: "Zarie Khan", initials: "ZK", role: "admin", title: "Owner" },
   { id: "u-sales", name: "Kamran Hussain", initials: "KH", role: "sales", title: "Back Office" },
-  { id: "u-wh", name: "Imran Ali", initials: "IA", role: "warehouse", whRole: "storekeeper", title: "Warehouse · Storekeeper" },
-  { id: "u-wh2", name: "Danish Khan", initials: "DK", role: "warehouse", whRole: "picker", title: "Warehouse · Picker" },
-  { id: "u-wh3", name: "Hamid Raza", initials: "HR", role: "warehouse", whRole: "loader", title: "Warehouse · Loader" },
+  { id: "u-wh", name: "Imran Ali", initials: "IA", role: "warehouse", whRole: "storekeeper", title: "Warehouse" },
   { id: "u-pur", name: "Saima Noor", initials: "SN", role: "purchasing", title: "Purchasing" },
   { id: "u-b1", name: "Muhammad Sabir", initials: "MS", role: "booker", title: "Booker", target: 1500000, baseline: 920000 },
   { id: "u-b2", name: "Zeeshan Ahmed", initials: "ZA", role: "booker", title: "Booker", target: 1400000, baseline: 1180000 },
@@ -28,19 +29,19 @@ const P = (
 };
 
 const RAW_PRODUCTS: Omit<Product, "category" | "barcode">[] = [
-  P("p1", "SE-01", "Surf Excel 1kg", "Unilever", "Unilever Pakistan", 12, 8500, 0.86, [["SE2603", "2027-03", 12], ["SE2606", "2027-06", 30]], 20, 215, "A-01", 5),
-  P("p2", "LX-04", "Lux Soap 100g", "Unilever", "Unilever Pakistan", 72, 5200, 0.84, [["LX2701", "2028-01", 140]], 40, 330, "A-02", 5),
-  P("p3", "VM-02", "Vim Bar Regular 100g", "Unilever", "Unilever Pakistan", 48, 4200, 0.85, [["VM2609", "2027-09", 12]], 15, 140, "A-03", 5),
-  P("p4", "TD-19", "Tapal Danedar 190g", "Tapal", "Tapal Tea Ltd", 24, 5600, 0.87, [["TD2603", "2027-03", 15]], 10, 8, "B-01", 7),
-  P("p5", "LP-05", "Lipton Yellow Label 200g", "Unilever", "Unilever Pakistan", 24, 6800, 0.86, [["LP2702", "2027-02", 2]], 10, 48, "B-02", 5),
-  P("p6", "DL-55", "Dalda Cooking Oil 5L", "Dalda", "Dalda Foods", 4, 9200, 0.88, [["DL2705", "2027-05", 18]], 8, 95, "C-01", 6),
-  P("p7", "NM-10", "Nestle Milkpak 1L", "Nestle", "Nestle Pakistan", 12, 3300, 0.9, [["NM2611", "2026-12", 18], ["NM2702", "2027-03", 42]], 30, 205, "D-01", 4),
-  P("p8", "CL-07", "Colgate Strong Teeth 100g", "Colgate", "Colgate-Palmolive", 48, 7400, 0.85, [["CL2803", "2028-03", 25]], 12, 0, "A-04", 6),
-  P("p9", "SH-03", "Sunsilk Shampoo 200ml", "Unilever", "Unilever Pakistan", 24, 6100, 0.84, [["SH2802", "2028-02", 30]], 12, 290, "A-05", 5),
-  P("p10", "RF-08", "Rafhan Corn Oil 3L", "Rafhan", "Rafhan Maize", 6, 7900, 0.88, [["RF2704", "2027-04", 9], ["RF2610", "2026-10", 2]], 10, 45, "C-02", 6),
-  P("p11", "ML-12", "Meezan Biscuits Family", "Meezan", "Meezan Foods", 36, 3900, 0.89, [["ML2612", "2026-12", 25], ["ML2703", "2027-03", 45]], 20, 25, "D-02", 4),
+  P("p1", "SE-01", "Surf Excel 1kg", "Unilever", "Unilever Pakistan", 12, 8500, 0.86, [["SE2603", mo(4), 12], ["SE2606", mo(7), 30]], 20, 215, "A-01", 5),
+  P("p2", "LX-04", "Lux Soap 100g", "Unilever", "Unilever Pakistan", 72, 5200, 0.84, [["LX2701", mo(14), 140]], 40, 330, "A-02", 5),
+  P("p3", "VM-02", "Vim Bar Regular 100g", "Unilever", "Unilever Pakistan", 48, 4200, 0.85, [["VM2609", mo(10), 12]], 15, 140, "A-03", 5),
+  P("p4", "TD-19", "Tapal Danedar 190g", "Tapal", "Tapal Tea Ltd", 24, 5600, 0.87, [["TD2603", mo(4), 15]], 10, 8, "B-01", 7),
+  P("p5", "LP-05", "Lipton Yellow Label 200g", "Unilever", "Unilever Pakistan", 24, 6800, 0.86, [["LP2702", mo(3), 2]], 10, 48, "B-02", 5),
+  P("p6", "DL-55", "Dalda Cooking Oil 5L", "Dalda", "Dalda Foods", 4, 9200, 0.88, [["DL2705", mo(6), 18]], 8, 95, "C-01", 6),
+  P("p7", "NM-10", "Nestle Milkpak 1L", "Nestle", "Nestle Pakistan", 12, 3300, 0.9, [["NM2611", mo(1), 18], ["NM2702", mo(4), 42]], 30, 205, "D-01", 4),
+  P("p8", "CL-07", "Colgate Strong Teeth 100g", "Colgate", "Colgate-Palmolive", 48, 7400, 0.85, [["CL2803", mo(16), 25]], 12, 0, "A-04", 6),
+  P("p9", "SH-03", "Sunsilk Shampoo 200ml", "Unilever", "Unilever Pakistan", 24, 6100, 0.84, [["SH2802", mo(15), 30]], 12, 290, "A-05", 5),
+  P("p10", "RF-08", "Rafhan Corn Oil 3L", "Rafhan", "Rafhan Maize", 6, 7900, 0.88, [["RF2704", mo(5), 9], ["RF2610", mo(-1), 2]], 10, 45, "C-02", 6),
+  P("p11", "ML-12", "Meezan Biscuits Family", "Meezan", "Meezan Foods", 36, 3900, 0.89, [["ML2612", mo(1), 25], ["ML2703", mo(4), 45]], 20, 25, "D-02", 4),
   { id: "p13", status: "unlisted", code: "LY-21", name: "Lays Masala 50g", brand: "PepsiCo", supplier: "PepsiCo Pakistan", packSize: 48, cartonPrice: 0, costPrice: 3150, taxPct: 18, stock: 0, batches: [], damaged: 0, quarantine: [], reserved: 0, reorder: 240, leadDays: 5, bin: "", hue: 38 },
-  P("p12", "SG-14", "Shield Dish Wash 500ml", "Shield", "Shield Chemicals", 12, 4800, 0.86, [["SG2708", "2027-08", 22], ["SG2611", "2026-11", 3]], 8, 160, "A-06", 7),
+  P("p12", "SG-14", "Shield Dish Wash 500ml", "Shield", "Shield Chemicals", 12, 4800, 0.86, [["SG2708", mo(9), 22], ["SG2611", mo(0), 3]], 8, 160, "A-06", 7),
 ];
 
 const CAT: Record<string, string> = {
@@ -73,7 +74,7 @@ export const BINS: Bin[] = buildBins();
 // Spread each product's batches over its rack: floor first, then upper levels, then the zone overflow.
 (function assignBins() {
   const dock = PRODUCTS.find((x) => x.id === "p6")!; // a Dalda delivery that has not been put away yet
-  dock.batches.push({ id: "p6-b9", no: "DL2706", expiry: "2027-06", qty: 6 * dock.packSize, bin: "RCV" });
+  dock.batches.push({ id: "p6-b9", no: "DL2706", expiry: mo(7), qty: 6 * dock.packSize, bin: "RCV" });
   for (const p of PRODUCTS) {
     const free = [1, 2, 3].map((l) => ({ code: `${p.bin}-${l}`, left: LEVEL_CAP[l - 1] }));
     const fixed = p.batches.filter((b) => b.bin);
@@ -183,7 +184,7 @@ export const GRNS: Grn[] = [
   {
     id: "g1", folio: "GRN-9001", poId: "po2", supplier: "Tapal Tea Ltd", deliveryNote: "TT-44721", vehicle: "LEB-3310", driver: "Aslam", status: "counted",
     arrivedAt: now - 5 * h, countedAt: now - 4 * h, by: "IA",
-    lines: [{ productId: "p4", arrived: 19, rejected: 0, damaged: 1, held: 0, batch: "TD2608", expiry: "2027-08", reason: "Damaged in transit" }],
+    lines: [{ productId: "p4", arrived: 19, rejected: 0, damaged: 1, held: 0, batch: "TD2608", expiry: mo(9), reason: "Damaged in transit" }],
   },
 ];
 
@@ -210,7 +211,7 @@ export const PAYMENTS: Payment[] = [
 export const SCHEMES: Scheme[] = [
   { id: "s1", productId: "p1", type: "discount", minCtn: 10, discPct: 2, freeCtn: 0 },
   { id: "s2", productId: "p2", type: "discount", minCtn: 5, discPct: 1.5, freeCtn: 0 },
-  { id: "s3", productId: "p7", type: "discount", minCtn: 10, discPct: 3, freeCtn: 0, to: "2026-12-31" },
+  { id: "s3", productId: "p7", type: "discount", minCtn: 10, discPct: 3, freeCtn: 0, to: new Date(Date.now() + 60 * 86400000).toISOString().slice(0, 10) },
   { id: "s4", productId: "p11", type: "discount", minCtn: 8, discPct: 2.5, freeCtn: 0 },
   { id: "s5", productId: "p8", type: "discount", minCtn: 6, discPct: 1, freeCtn: 0 },
   { id: "s6", productId: "p6", type: "free", minCtn: 10, discPct: 0, freeCtn: 1 },
@@ -322,14 +323,14 @@ for (const o of ORDERS) {
 
 // Who picked the seed orders and how: gives the pick-accuracy report something to compare.
 (function seedPickers() {
-  const who: Record<string, [string, number, number]> = { o36: ["DK", 4, 0], o35: ["IA", 2, 2], o34: ["DK", 1, 0], o39: ["IA", 3, 1] };
+  const who: Record<string, [string, number, number]> = { o36: ["IA", 4, 0], o35: ["IA", 2, 2], o34: ["IA", 1, 0], o39: ["IA", 3, 1] };
   for (const o of ORDERS) { const w = who[o.id]; if (w) { o.pickedBy = w[0]; o.pickStats = { scan: w[1], manual: w[2] }; } }
   const o35 = ORDERS.find((o) => o.id === "o35"); if (o35) o35.lines[0].shortReason = "Not enough on shelf";
 })();
 
 export const HANDOVERS: Handover[] = [
   { id: "hv1", at: Date.now() - 9 * 3600_000, by: "IA", shift: "Evening", important: true, ackBy: ["IA"], text: "Rack A-07-1 shelf is cracked and blocked. Do not use until maintenance fixes it. Dalda delivery is at the dock waiting for putaway." },
-  { id: "hv2", at: Date.now() - 20 * 3600_000, by: "DK", shift: "Morning", important: false, ackBy: ["DK", "IA"], text: "Tapal truck was 6 hours late. Count is done, waiting for purchasing approval." },
+  { id: "hv2", at: Date.now() - 20 * 3600_000, by: "IA", shift: "Morning", important: false, ackBy: ["IA"], text: "Tapal truck was 6 hours late. Count is done, waiting for purchasing approval." },
 ];
 
 export const NOTES: CreditNote[] = [

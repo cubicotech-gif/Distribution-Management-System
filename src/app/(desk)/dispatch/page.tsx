@@ -96,7 +96,7 @@ export default function Dispatch() {
             <div key={t.id} className="border-b border-line p-4">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2"><Truck size={16} className="text-accent" /><span className="num font-semibold">{t.folio}</span><span className="num text-ink3">{t.vehicle}</span></div>
-                <span className={`chip ${t.status === "loading" ? "chip-warn" : t.status === "out" ? "chip-info" : "chip-ok"}`}>{t.status === "loading" ? "Loading" : t.status === "out" ? "On the road" : "Settled"}</span>
+                <span className={`chip ${t.status === "loading" ? "chip-warn" : t.status === "out" ? "chip-info" : "chip-ok"}`}>{t.status === "loading" ? (t.loadedAt ? "Loaded, driver confirmed" : "Loading") : t.status === "out" ? "On the road" : "Settled"}</span>
               </div>
               <div className="mt-2 flex flex-wrap items-center gap-3 text-xs text-ink2">
                 <span className="flex items-center gap-1"><Avatar initials={users.find((u) => u.id === t.driverId)?.initials ?? ""} size={18} /> {users.find((u) => u.id === t.driverId)?.name}</span>
