@@ -178,5 +178,5 @@ The demo opens in core mode: one booker (Muhammad Sabir), three customers on the
 - ✅ Back Office: orders grouped by booker, customer record before approval, read and reply to complaints (from the order or the Customers page)
 - ✅ Warehouse: Pick, Pack, Dispatch, Stock only
 - ✅ Delivery boy: stops, invoice on screen, delivered, signature and cash collection (no separate KE login)
-- ✅ Browser test: /tmp core flow run, 33 checks from login to the booker seeing the delivered orders
+- ✅ Browser test: /tmp core flow run, 29 checks from login to the booker seeing the delivered orders
 - To bring the full distributor back: build with `NEXT_PUBLIC_FULL_DEMO=1` (all earlier suites still pass in that mode)
