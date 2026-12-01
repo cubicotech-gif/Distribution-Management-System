@@ -1,6 +1,7 @@
 import type { Allocation, Bin, CreditNote, Handover, Customer, Grn, Order, Payment, PriceList, Product, PurchaseOrder, User, Line, OrderStatus, Stamp, ReturnNote, Route, Scheme, StockEntry, Supplier, Trip } from "./types";
 
 // Expiry months are relative to today so the demo never goes stale: mo(0) is this month, mo(-1) last month.
+import { CORE } from "./flow";
 const mo = (n: number) => { const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() + n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`; };
 
 export const USERS: User[] = [
@@ -28,7 +29,7 @@ const P = (
   };
 };
 
-const RAW_PRODUCTS: Omit<Product, "category" | "barcode">[] = [
+const ALL_RAW_PRODUCTS: Omit<Product, "category" | "barcode">[] = [
   P("p1", "SE-01", "Surf Excel 1kg", "Unilever", "Unilever Pakistan", 12, 8500, 0.86, [["SE2603", mo(4), 12], ["SE2606", mo(7), 30]], 20, 215, "A-01", 5),
   P("p2", "LX-04", "Lux Soap 100g", "Unilever", "Unilever Pakistan", 72, 5200, 0.84, [["LX2701", mo(14), 140]], 40, 330, "A-02", 5),
   P("p3", "VM-02", "Vim Bar Regular 100g", "Unilever", "Unilever Pakistan", 48, 4200, 0.85, [["VM2609", mo(10), 12]], 15, 140, "A-03", 5),
@@ -43,6 +44,9 @@ const RAW_PRODUCTS: Omit<Product, "category" | "barcode">[] = [
   { id: "p13", status: "unlisted", code: "LY-21", name: "Lays Masala 50g", brand: "PepsiCo", supplier: "PepsiCo Pakistan", packSize: 48, cartonPrice: 0, costPrice: 3150, taxPct: 18, stock: 0, batches: [], damaged: 0, quarantine: [], reserved: 0, reorder: 240, leadDays: 5, bin: "", hue: 38 },
   P("p12", "SG-14", "Shield Dish Wash 500ml", "Shield", "Shield Chemicals", 12, 4800, 0.86, [["SG2708", mo(9), 22], ["SG2611", mo(0), 3]], 8, 160, "A-06", 7),
 ];
+
+const CORE_PRODUCT_IDS = new Set(["p1", "p2", "p3", "p4", "p5", "p6", "p7", "p8", "p9", "p10"]);
+const RAW_PRODUCTS = CORE ? ALL_RAW_PRODUCTS.filter((p) => CORE_PRODUCT_IDS.has(p.id)) : ALL_RAW_PRODUCTS;
 
 const CAT: Record<string, string> = {
   p1: "Detergents & cleaning", p3: "Detergents & cleaning", p12: "Detergents & cleaning",
@@ -123,10 +127,10 @@ const C = (
   creditLimit: number, creditDays: number, balance: number, oldestDue: number, phone: string, priceListId = "pl1"
 ): Customer => ({ id, name, area, route, bookerId, type, status: "active", priceListId, creditLimit, creditDays, balance, oldestDue, phone });
 
-export const CUSTOMERS: Customer[] = [
+const ALL_CUSTOMERS: Customer[] = [
   C("c1", "Ali General Store", "Anarkali", "Anarkali #4", "u-b1", "credit", 250000, 15, 184000, 12, "0300-4455120"),
   C("c2", "Al-Karam Traders", "Anarkali", "Anarkali #4", "u-b1", "credit", 300000, 21, 45200, 6, "0321-7788123"),
-  C("c3", "Madina Provision Store", "Anarkali", "Anarkali #4", "u-b1", "credit", 200000, 15, 141800, 34, "0333-1209844"),
+  C("c3", "Madina Provision Store", "Anarkali", "Anarkali #4", "u-b1", "credit", 200000, 15, 98600, 12, "0333-1209844"),
   C("c4", "Bismillah Karyana Store", "Mozang", "Mozang #2", "u-b2", "credit", 120000, 10, 29400, 4, "0345-2200981"),
   C("c5", "Ghazi Provision Store", "Mozang", "Mozang #2", "u-b2", "credit", 150000, 15, 112000, 18, "0300-9087761"),
   C("c6", "Bilal & Sons", "Mozang", "Mozang #2", "u-b2", "credit", 180000, 15, 68900, 9, "0322-5543210"),
@@ -135,6 +139,8 @@ export const CUSTOMERS: Customer[] = [
   C("c9", "Hamza Super Store", "Model Town", "Model Town #3", "u-b3", "credit", 220000, 15, 96500, 11, "0312-8800761", "pl2"),
   C("c10", "City Kiryana", "Model Town", "Model Town #3", "u-b3", "cash", 0, 0, 0, 0, "0345-1122334", "pl3"),
 ];
+
+export const CUSTOMERS: Customer[] = CORE ? ALL_CUSTOMERS.filter((c) => ["c1", "c2", "c3"].includes(c.id)) : ALL_CUSTOMERS;
 
 const h = 3600_000;
 const now = Date.now();
@@ -161,7 +167,7 @@ const L = (productId: string, unit: "ctn" | "pcs", qty: number, rate: number, di
   productId, unit, qty, rate, discPct,
 });
 
-export const ORDERS: Order[] = [
+const ALL_ORDERS: Order[] = [
   mk(42, "c1", "u-b1", [L("p1", "ctn", 15, 8500, 2), L("p2", "ctn", 1, 5200, 1.5), L("p3", "ctn", 5, 4200), L("p4", "ctn", 8, 5600, 1), L("p5", "ctn", 4, 6800, 1), L("p6", "ctn", 10, 9200, 0.5)], "booked", 0.2),
   mk(41, "c2", "u-b2", [L("p7", "ctn", 5, 3300), L("p11", "ctn", 6, 3900)], "booked", 0.4),
   mk(40, "c5", "u-b2", [L("p8", "ctn", 6, 7400, 1), L("p9", "ctn", 4, 6100)], "approved", 1.2),
@@ -173,12 +179,14 @@ export const ORDERS: Order[] = [
   mk(34, "c8", "u-b3", [L("p7", "ctn", 4, 3300)], "paid", 30, { challanNo: "DC-2034", invoiceNo: "INV-3034", paid: Math.round(4 * 3300 * 1.18) }),
 ];
 
-export const PURCHASES: PurchaseOrder[] = [
+const ALL_PURCHASES: PurchaseOrder[] = [
   { id: "po1", folio: "PO-7011", supplier: "Unilever Pakistan", status: "ordered", createdAt: now - 30 * h, expectedAt: now + 3 * h, lines: [{ productId: "p3", ordered: 40 }, { productId: "p5", ordered: 30 }, { productId: "p1", ordered: 25 }] },
   { id: "po3", folio: "PO-7012", supplier: "PepsiCo Pakistan", status: "ordered", createdAt: now - 6 * h, expectedAt: now + 26 * h, lines: [{ productId: "p13", ordered: 30 }] },
   { id: "po4", folio: "PO-7009", supplier: "Nestle Pakistan", status: "ordered", createdAt: now - 80 * h, expectedAt: now - 20 * h, lines: [{ productId: "p7", ordered: 40 }] },
   { id: "po2", folio: "PO-7010", supplier: "Tapal Tea Ltd", status: "ordered", createdAt: now - 54 * h, expectedAt: now - 6 * h, lines: [{ productId: "p4", ordered: 20 }] },
 ];
+
+export const PURCHASES: PurchaseOrder[] = CORE ? ALL_PURCHASES.filter((p) => p.lines.every((l) => CORE_PRODUCT_IDS.has(l.productId))) : ALL_PURCHASES;
 
 export const GRNS: Grn[] = [
   {
@@ -190,7 +198,7 @@ export const GRNS: Grn[] = [
 
 const dAgo = (d: number) => Date.now() - d * 86400000;
 const iso = (d: number) => new Date(dAgo(d)).toISOString().slice(0, 10);
-export const PAYMENTS: Payment[] = [
+const ALL_PAYMENTS: Payment[] = [
   { id: "pay1", customerId: "c1", amount: 40000, mode: "cheque", at: dAgo(1), by: "FA", cheque: { no: "884201", bank: "HBL Anarkali", date: iso(1), status: "received", statusAt: dAgo(1) } },
   { id: "pay2", customerId: "c3", amount: 35000, mode: "cheque", at: dAgo(2), by: "FA", cheque: { no: "552310", bank: "Meezan Mozang", date: iso(2), status: "received", statusAt: dAgo(2) } },
   { id: "pay3", customerId: "c7", amount: 60000, mode: "cheque", at: dAgo(4), by: "FA", cheque: { no: "190077", bank: "UBL Gulberg", date: iso(4), status: "deposited", slip: "DEP-3101", statusAt: dAgo(3) } },
@@ -198,6 +206,7 @@ export const PAYMENTS: Payment[] = [
   { id: "pay5", customerId: "c2", amount: 18000, mode: "cash", at: dAgo(0.2), by: "FA" },
   { id: "pay6", customerId: "c4", amount: 9500, mode: "online", at: dAgo(1.5), by: "FA" },
 ];
+export const PAYMENTS: Payment[] = CORE ? ALL_PAYMENTS.filter((p) => ["c1", "c2", "c3"].includes(p.customerId)) : ALL_PAYMENTS;
 {
   const set = (id: string, d: number, amount: number, note: string) => {
     const c = CUSTOMERS.find((x) => x.id === id);
@@ -207,8 +216,22 @@ export const PAYMENTS: Payment[] = [
   set("c1", 0, 60000, "Cheque ready, will hand over today. Promised Rs. 60,000");
   set("c5", -1, 30000, "Said payment was due yesterday, asked for two more days");
 }
+if (CORE) {
+  const fb = (id: string, items: NonNullable<Customer["feedback"]>) => { const c = CUSTOMERS.find((x) => x.id === id); if (c) c.feedback = items; };
+  fb("c1", [
+    { id: "f1", at: dAgo(1), by: "MS", kind: "complaint", orderId: "o30", text: "Lux soap cartons arrived a little crushed, shopkeeper wants them replaced on the next visit.", status: "open" },
+    { id: "f2", at: dAgo(10), by: "MS", kind: "note", text: "Shop opens at 9. Best to visit before 11, after that the owner is at the wholesale market.", status: "resolved" },
+  ]);
+  fb("c2", [
+    { id: "f3", at: dAgo(2.5), by: "MS", kind: "complaint", orderId: "o31", text: "One carton of Lipton came with torn packs. Returned to the driver.", status: "resolved", reply: { at: dAgo(2), by: "KH", text: "Return graded and Rs. 6,800 credited to the account." } },
+    { id: "f4", at: dAgo(8), by: "MS", kind: "feedback", text: "Customer likes the Tapal price and asked for a bigger discount on 10 cartons or more.", status: "resolved" },
+  ]);
+  fb("c3", [
+    { id: "f5", at: dAgo(5), by: "MS", kind: "note", orderId: "o32", text: "Payment promised by Friday. Owner said the last delivery was on time.", status: "resolved" },
+  ]);
+}
 
-export const SCHEMES: Scheme[] = [
+const ALL_SCHEMES: Scheme[] = [
   { id: "s1", productId: "p1", type: "discount", minCtn: 10, discPct: 2, freeCtn: 0 },
   { id: "s2", productId: "p2", type: "discount", minCtn: 5, discPct: 1.5, freeCtn: 0 },
   { id: "s3", productId: "p7", type: "discount", minCtn: 10, discPct: 3, freeCtn: 0, to: new Date(Date.now() + 60 * 86400000).toISOString().slice(0, 10) },
@@ -217,7 +240,22 @@ export const SCHEMES: Scheme[] = [
   { id: "s6", productId: "p6", type: "free", minCtn: 10, discPct: 0, freeCtn: 1 },
 ];
 
-export const ROUTES: Route[] = [
+
+// Core flow: no live orders. The booker starts with a clean route and a short history for each of the three shops.
+const day = 24;
+const done = (o: Order): Order => ({ ...o, filed: true });
+const CORE_ORDERS: Order[] = [
+  done(mk(33, "c1", "u-b1", [L("p1", "ctn", 6, 8500, 1), L("p3", "ctn", 3, 4200)], "paid", 12 * day, { challanNo: "DC-2033", invoiceNo: "INV-3033", paid: Math.round((6 * 8500 * 0.99 + 3 * 4200) * 1.18) })),
+  done(mk(34, "c2", "u-b1", [L("p7", "ctn", 5, 3300), L("p2", "ctn", 2, 5200)], "paid", 9 * day, { challanNo: "DC-2034", invoiceNo: "INV-3034", paid: Math.round((5 * 3300 + 2 * 5200) * 1.18) })),
+  done(mk(32, "c3", "u-b1", [L("p6", "ctn", 4, 9200), L("p10", "ctn", 3, 7900)], "delivered", 7 * day, { challanNo: "DC-2032", invoiceNo: "INV-3032" })),
+  done(mk(31, "c2", "u-b1", [L("p4", "ctn", 4, 5600), L("p5", "ctn", 3, 6800)], "delivered", 3 * day, { challanNo: "DC-2031", invoiceNo: "INV-3031", returned: 1 })),
+  done(mk(30, "c1", "u-b1", [L("p1", "ctn", 8, 8500, 2), L("p8", "ctn", 3, 7400), L("p9", "ctn", 2, 6100)], "delivered", 1.5 * day, { challanNo: "DC-2030", invoiceNo: "INV-3030" })),
+];
+export const ORDERS: Order[] = CORE ? CORE_ORDERS : ALL_ORDERS;
+
+export const SCHEMES: Scheme[] = CORE ? ALL_SCHEMES.filter((x) => CORE_PRODUCT_IDS.has(x.productId) && !x.route) : ALL_SCHEMES;
+
+const ALL_ROUTES: Route[] = [
   { id: "rt1", name: "Anarkali #4", bookerId: "u-b1", days: ["Mon", "Wed", "Fri"] },
   { id: "rt2", name: "Mozang #2", bookerId: "u-b2", days: ["Tue", "Thu", "Sat"] },
   { id: "rt3", name: "Gulberg #1", bookerId: "u-b3", days: ["Mon", "Thu"] },
@@ -242,14 +280,22 @@ export const SUPPLIERS: Supplier[] = [
   { id: "sp9", name: "PepsiCo Pakistan", contact: "Danish Lodhi", phone: "042-3500-7788", terms: "Net 21", leadDays: 5 },
 ];
 
-export const TRIPS: Trip[] = [
+export const ROUTES: Route[] = CORE ? [{ id: "rt1", name: "Anarkali #4", bookerId: "u-b1", days: ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"] }] : ALL_ROUTES;
+
+const ALL_TRIPS: Trip[] = [
   { id: "t1", folio: "TRIP-100", vehicle: "LEA-4821", driverId: "u-d1", keId: "u-r1", orderIds: ["o39", "o35"], status: "out", createdAt: now - 20 * h, dispatchedAt: now - 19 * h },
 ];
 
-export const RETURNS: ReturnNote[] = [
+export const TRIPS: Trip[] = CORE ? [] : ALL_TRIPS;
+
+const ALL_RETURNS: ReturnNote[] = [
   { id: "r1", folio: "RT-501", orderId: "o35", customerId: "c9", productId: "p2", qtyPcs: 36, reason: "old packaging", status: "pending", by: "BR", at: now - 2 * h },
   { id: "r2", folio: "RT-500", orderId: "o34", customerId: "c8", productId: "p7", qtyPcs: 12, reason: "damaged", status: "received", by: "BR", at: now - 5 * h, receivedQty: 12, receivedAt: now - 1 * h, receivedBy: "IA", intakeNote: "Cartons wet at the bottom, contents spoiled" },
 ];
+
+export const RETURNS: ReturnNote[] = CORE ? [
+  { id: "r1", folio: "RT-500", orderId: "o31", customerId: "c2", productId: "p5", qtyPcs: 24, reason: "damaged", status: "graded", by: "BR", at: now - 2.5 * 24 * h, receivedQty: 24, receivedAt: now - 2.4 * 24 * h, disposition: "supplier", credit: true, value: 6800, gradedBy: "IA", gradedAt: now - 2.3 * 24 * h },
+] : ALL_RETURNS;
 
 // Sales of the previous 13 days (Rs.), used by the owner's trend chart
 export const HISTORY = [1.42, 1.18, 1.65, 1.31, 0.92, 1.58, 1.74, 1.29, 1.51, 1.12, 1.68, 1.83, 1.47].map((m) => m * 1_000_000);
@@ -333,6 +379,7 @@ export const HANDOVERS: Handover[] = [
   { id: "hv2", at: Date.now() - 20 * 3600_000, by: "IA", shift: "Morning", important: false, ackBy: ["IA"], text: "Tapal truck was 6 hours late. Count is done, waiting for purchasing approval." },
 ];
 
-export const NOTES: CreditNote[] = [
+const ALL_NOTES: CreditNote[] = [
   { id: "n1", folio: "CN-5101", kind: "credit", customerId: "c7", base: 4237, taxPct: 18, amount: 5000, reason: "Price difference on last invoice", status: "issued", by: "KH", at: Date.now() - 4 * 86400000 },
 ];
+export const NOTES: CreditNote[] = CORE ? [] : ALL_NOTES;

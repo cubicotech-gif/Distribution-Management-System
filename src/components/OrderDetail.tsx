@@ -7,6 +7,7 @@ import { rupeesInWords } from "@/lib/words";
 import { checkOrder } from "@/lib/check";
 import type { Customer, Order, ReturnReason } from "@/lib/types";
 import MasterForm from "./MasterForm";
+import FeedbackModal from "./FeedbackModal";
 import { AgingBar, Avatar, CreditMeter, Kbd, Modal, Spinner, StatusChip, Thumb, ask, toast, useBusy } from "./ui";
 
 export function Stepper({ o }: { o: Order }) {
@@ -146,6 +147,8 @@ function CustomerSnapshot({ c, orderId }: { c: Customer; orderId: string }) {
   const orders = useStore((s) => s.orders);
   const payments = useStore((s) => s.payments);
   const [open, setOpen] = useState(true);
+  const [fbOpen, setFbOpen] = useState(false);
+  const openFb = (c.feedback ?? []).filter((f) => f.status === "open");
   const over = overdueAmount(orders, c);
   const openInv = unpaidOrders(orders, c.id).length;
   const pays = payments.filter((p) => p.customerId === c.id).slice(0, 3);
@@ -166,10 +169,12 @@ function CustomerSnapshot({ c, orderId }: { c: Customer; orderId: string }) {
           <div className="flex justify-between"><span className="text-ink2">Bounced cheques</span><b className={`num ${bounced ? "text-[var(--bad-fg)]" : ""}`}>{bounced}</b></div>
           <div className="col-span-2 flex justify-between"><span className="text-ink2">Last payments</span><span className="num text-right">{pays.length ? pays.map((p) => `${fmt(p.amount)} ${p.mode}, ${ago(p.at)}`).join(" · ") : "No payment on record"}</span></div>
           {c.promise && <div className="col-span-2"><span className={`chip ${c.promise.date < todayIso ? "chip-bad" : "chip-info"}`}>{c.promise.date < todayIso ? "Missed promise" : "Promise"}: Rs. {fmt(c.promise.amount)} by {c.promise.date}</span></div>}
+          {(c.feedback?.length ?? 0) > 0 && <div className="col-span-2 flex items-center justify-between"><span className={openFb.length ? "font-semibold text-[var(--warn-fg)]" : "text-ink2"}>{openFb.length ? `${openFb.length} open complaint${openFb.length > 1 ? "s" : ""} from the booker` : `${c.feedback!.length} note${c.feedback!.length > 1 ? "s" : ""} from the booker`}</span><button className="btn h-7" onClick={() => setFbOpen(true)}>{openFb.length ? "Read and reply" : "Read"}</button></div>}
           {lastHold && <div className="col-span-2 text-ink2">Last credit {lastHold.action === "hold" ? "hold" : "release"}: {lastHold.reason} ({ago(lastHold.at)})</div>}
           {c.followUps?.[0] && <div className="col-span-2 italic text-ink2">Last recovery note: “{c.followUps[0].text}”</div>}
         </div>
       )}
+      {fbOpen && <FeedbackModal c={c} onClose={() => setFbOpen(false)} />}
     </div>
   );
 }

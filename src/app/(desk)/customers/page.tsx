@@ -4,6 +4,7 @@ import { Plus, Pencil, Trash2, FileText, Ban, CheckCircle2, Search } from "lucid
 import { useStore, useUser } from "@/lib/store";
 import { creditUsedPct, fmt, overdueAmount } from "@/lib/calc";
 import type { Customer } from "@/lib/types";
+import FeedbackModal from "@/components/FeedbackModal";
 import MasterForm from "@/components/MasterForm";
 import Statement from "@/components/Statement";
 import { Avatar, Chips, Empty, Meter, ViewSwitch, ask, toast, useViewMode } from "@/components/ui";
@@ -32,6 +33,7 @@ export default function Customers() {
   const [target, setTarget] = useState("");
   const [edit, setEdit] = useState<Customer | null>(null);
   const [stmt, setStmt] = useState<Customer | null>(null);
+  const [fbFor, setFbFor] = useState<Customer | null>(null);
   const [holdFor, setHoldFor] = useState<{ ids: string[]; mode: "hold" | "release" } | null>(null);
   const bookers = users.filter((u) => u.role === "booker");
 
@@ -52,6 +54,7 @@ export default function Customers() {
     <span className="inline-flex gap-1">
       <button className="btn h-7" onClick={() => setStmt(c)}><FileText size={13} /></button>
       {canEdit && <>
+        <button className="btn h-7 px-2" title="Complaints and notes" onClick={() => setFbFor(c)}>{(c.feedback ?? []).some((f) => f.status === "open") ? <span className="font-semibold text-[var(--warn-fg)]">{(c.feedback ?? []).filter((f) => f.status === "open").length} open</span> : "Notes"}</button>
         <button className="btn h-7 px-2" title="Edit" onClick={() => setEdit(c)}><Pencil size={13} /></button>
         <button className="btn h-7 px-2" title={c.status === "blocked" ? "Unblock" : "Block new orders"} onClick={() => setHoldFor({ ids: [c.id], mode: c.status === "blocked" ? "release" : "hold" })}>{c.status === "blocked" ? <CheckCircle2 size={13} /> : <Ban size={13} />}</button>
         <button className="btn btn-danger h-7 px-2" title="Delete" onClick={async () => { if (await ask({ title: `Delete ${c.name}?`, body: "This only works for customers with no orders and no balance.", confirm: "Delete", danger: true })) toast(del(c.id) ? `${c.name} deleted` : "This customer has orders or a balance. Block it instead."); }}><Trash2 size={13} /></button>
@@ -141,6 +144,7 @@ export default function Customers() {
           footer={() => <div className="text-xs text-ink2">{holdFor.mode === "hold" ? "Bookers cannot take new orders and approved picks are held by the warehouse until the credit is released." : "Bookers can take orders again. The reason is kept in the customer's history."}</div>}
           onSave={(v) => { const ids = holdFor.ids; const mode = holdFor.mode; setStatus(ids, mode === "hold" ? "blocked" : "active", v.reason); setHoldFor(null); setSel([]); toast(mode === "hold" ? `${ids.length} customer${ids.length > 1 ? "s" : ""} on credit hold` : `${ids.length} customer${ids.length > 1 ? "s" : ""} released`); }} />
       )}
+      {fbFor && <FeedbackModal c={fbFor} onClose={() => setFbFor(null)} />}
       {stmt && <Statement c={customers.find((x) => x.id === stmt.id) ?? stmt} onClose={() => setStmt(null)} />}
       {edit && (
         <MasterForm<Customer> title={customers.some((c) => c.id === edit.id) ? "Edit customer" : "Add customer"} initial={edit} onClose={() => setEdit(null)}

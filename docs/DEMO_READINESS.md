@@ -168,3 +168,15 @@ Built department by department. Nothing moves to the next department until the c
 ## G. Production / hosting
 - ⬜ Shared database, real logins, per-role permissions enforced on the server
 - ⬜ Backups, error monitoring, performance budget
+
+---
+
+## H. Core flow mode (current demo)
+The demo opens in core mode: one booker (Muhammad Sabir), three customers on the Anarkali #4 route, ten products, and one chain: booker books, Back Office approves, warehouse picks, packs and makes the challan, Back Office invoices, warehouse loads the truck, the delivery boy delivers and collects, the booker sees the result. Everything else is hidden from the UI, not deleted.
+
+- ✅ Booker app: today's route (every day), customer page with balance, terms, previous orders each tagged (delivered on time, late, short, goods returned, paid), complaints, feedback and visit notes; products show cartons available; the booker can raise a complaint and later read the office's reply
+- ✅ Back Office: orders grouped by booker, customer record before approval, read and reply to complaints (from the order or the Customers page)
+- ✅ Warehouse: Pick, Pack, Dispatch, Stock only
+- ✅ Delivery boy: stops, invoice on screen, delivered, signature and cash collection (no separate KE login)
+- ✅ Browser test: /tmp core flow run, 33 checks from login to the booker seeing the delivered orders
+- To bring the full distributor back: build with `NEXT_PUBLIC_FULL_DEMO=1` (all earlier suites still pass in that mode)

@@ -4,6 +4,7 @@ import { ClipboardList, Truck, PackageCheck, ShieldCheck, Smartphone, Wallet } f
 import { HOME, useStore } from "@/lib/store";
 import { Avatar, useHydrated } from "@/components/ui";
 import { homeFor } from "@/lib/perm";
+import { CORE, CORE_HOME, CORE_USERS } from "@/lib/flow";
 
 const ICON: Record<string, React.ReactNode> = {
   admin: <ShieldCheck size={18} />, sales: <ClipboardList size={18} />, warehouse: <Truck size={18} />,
@@ -27,9 +28,10 @@ export default function Login() {
   const login = useStore((s) => s.login);
   const router = useRouter();
   const ok = useHydrated();
-  const enter = (id: string, role: keyof typeof HOME) => { login(id); const u = users.find((x) => x.id === id); router.push((u && homeFor(u)) ?? HOME[role]); };
-  const desk = users.filter((u) => !["booker", "delivery", "recovery"].includes(u.role));
-  const field = users.filter((u) => ["booker", "delivery", "recovery"].includes(u.role));
+  const enter = (id: string, role: keyof typeof HOME) => { login(id); const u = users.find((x) => x.id === id); router.push(CORE ? CORE_HOME[role] : (u && homeFor(u)) ?? HOME[role]); };
+  const shown = users.filter((u) => !CORE || CORE_USERS.has(u.id));
+  const desk = shown.filter((u) => !["booker", "delivery", "recovery"].includes(u.role));
+  const field = shown.filter((u) => ["booker", "delivery", "recovery"].includes(u.role));
   return (
     <div className="mx-auto flex min-h-screen max-w-[880px] flex-col justify-center px-5 py-10">
       <div className="mb-8 flex items-center gap-3">
@@ -60,7 +62,7 @@ export default function Login() {
           </div>
           <div className="th mb-2">Field staff (mobile)</div>
           <div className="grid gap-3 sm:grid-cols-2">
-            {[field[0], field[3], field[4]].map((u) => (
+            {field.map((u) => (
               <button key={u.id} onClick={() => enter(u.id, u.role)} className="panel flex items-center gap-3 p-3.5 text-left transition hover:border-accent">
                 <span className="grid h-10 w-10 place-items-center rounded-xl bg-accentsoft text-accent">{ICON[u.role]}</span>
                 <span className="flex-1">

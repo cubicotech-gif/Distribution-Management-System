@@ -1,4 +1,5 @@
 "use client";
+import { inCore } from "@/lib/flow";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -165,7 +166,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   if (!hydrated || !user || ["booker", "delivery", "recovery"].includes(user.role)) {
     return <div className="grid h-screen place-items-center text-ink3">Loading…</div>;
   }
-  const nav = NAV.filter((n) => n.roles.includes(user.role));
+  const nav = NAV.filter((n) => n.roles.includes(user.role) && inCore(user.role, n.href));
   const current = nav.find((n) => path.startsWith(n.href));
   const kind = path.startsWith("/dashboard") ? "tiles" : ["/orders", "/pick", "/receiving", "/dispatch", "/returns", "/settlements", "/approvals", "/putaway", "/pack", "/counts"].some((x) => path.startsWith(x)) ? "split" : "table";
 
@@ -254,7 +255,7 @@ function Palette({ onClose, role }: { onClose: () => void; role: Role }) {
   const items = useMemo(() => {
     const out: { group: string; label: string; sub?: string; go: string }[] = [];
     const ql = q.toLowerCase().trim();
-    for (const n of NAV.filter((n) => n.roles.includes(role))) out.push({ group: "Go to", label: n.label, go: n.href });
+    for (const n of NAV.filter((n) => n.roles.includes(role) && inCore(role, n.href))) out.push({ group: "Go to", label: n.label, go: n.href });
     if (role === "sales") out.unshift({ group: "Create", label: "New sales order", sub: "N", go: "/orders?new=1" });
     if (ql) {
       for (const o of orders) {

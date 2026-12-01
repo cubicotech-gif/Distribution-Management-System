@@ -178,3 +178,17 @@ export function ledger(c: Customer, orders: Order[], payments: Payment[], return
   for (const r of rows) { bal += r.debit - r.credit; out.push({ ...r, bal }); }
   return out;
 }
+
+/** A short, plain tag for how an earlier order went: used in the booker's customer history. */
+export function deliveryTag(o: Order, returns: ReturnNote[]): { label: string; tone: "ok" | "warn" | "bad" | "info" | "mute" } {
+  if (o.status === "cancelled") return { label: "Cancelled", tone: "mute" };
+  if (o.status === "booked" || o.status === "hold") return { label: "Waiting for approval", tone: "warn" };
+  if (o.status === "approved" || o.status === "picked") return { label: "In the warehouse", tone: "info" };
+  if (o.status === "invoiced") return { label: "Out for delivery", tone: "info" };
+  const got = returns.filter((r) => r.orderId === o.id);
+  if (got.length || o.returned) return { label: "Delivered, goods returned", tone: "bad" };
+  if (o.lines.some((l) => l.pickedQty !== undefined && l.pickedQty < l.qty)) return { label: "Delivered short", tone: "warn" };
+  const inv = o.trail.find((t) => t.status === "invoiced")?.at, del = o.trail.find((t) => t.status === "delivered")?.at;
+  if (inv && del && del - inv > 24 * 3600_000) return { label: "Delivered late", tone: "warn" };
+  return { label: o.status === "paid" ? "Delivered and paid" : "Delivered on time", tone: "ok" };
+}

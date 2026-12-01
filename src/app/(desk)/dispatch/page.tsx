@@ -1,4 +1,5 @@
 "use client";
+import { CORE } from "@/lib/flow";
 import { useMemo, useState } from "react";
 import { can } from "@/lib/perm";
 import { ArrowDown, ArrowUp, Printer, ShieldCheck, Truck, X } from "lucide-react";
@@ -75,15 +76,15 @@ export default function Dispatch() {
                     <button className="rounded p-0.5 text-ink3 hover:bg-panel" onClick={() => toggle(id)} aria-label="Remove"><X size={14} /></button></div>); })}
               </div>
             )}
-            <div className="grid grid-cols-3 gap-2">
+            <div className={`grid gap-2 ${CORE ? "grid-cols-2" : "grid-cols-3"}`}>
               <select className="field" value={vehicle} onChange={(e) => setVehicle(e.target.value)}>{VEHICLES.map((v) => <option key={v.no} value={v.no}>{v.no} · {v.label} · {v.capacity} ctn{usedVehicles.has(v.no) ? " (on a trip)" : ""}</option>)}</select>
               <select className="field" value={driver} onChange={(e) => setDriver(e.target.value)}>{drivers.map((d) => <option key={d.id} value={d.id}>{d.name} (driver)</option>)}</select>
-              <select className="field" value={ke} onChange={(e) => setKe(e.target.value)}>{kes.map((d) => <option key={d.id} value={d.id}>{d.name} (KE)</option>)}</select>
+              {!CORE && <select className="field" value={ke} onChange={(e) => setKe(e.target.value)}>{kes.map((d) => <option key={d.id} value={d.id}>{d.name} (KE)</option>)}</select>}
             </div>
             <div><div className="mb-1 flex justify-between text-xs"><span className="text-ink2">Load</span><span className={`num font-semibold ${over ? "text-[var(--bad-fg)]" : ""}`}>{total} of {veh.capacity} cartons</span></div><Meter pct={(total / veh.capacity) * 100} tone={over ? "bad" : total / veh.capacity > 0.85 ? "warn" : "ok"} />
               {over && <div className="mt-1 text-[11.5px] font-semibold text-[var(--bad-fg)]">This is {total - veh.capacity} cartons too much for {veh.label}. Remove an invoice or pick a bigger vehicle.</div>}
               {usedVehicles.has(vehicle) && !over && <div className="mt-1 text-[11.5px] font-semibold text-[var(--warn-fg)]">{vehicle} is already on another trip.</div>}</div>
-            <button className="btn btn-primary h-9 w-full justify-center" disabled={!pick.length || over || busy} onClick={() => run(() => { createTrip(pick, vehicle, driver, ke, by); setPick([]); toast("Load sheet created. Load the last stop first"); })}>{busy ? <Spinner /> : null}Create load sheet · {pick.length} invoices · {total} cartons</button>
+            <button className="btn btn-primary h-9 w-full justify-center" disabled={!pick.length || over || busy} onClick={() => run(() => { createTrip(pick, vehicle, driver, CORE ? driver : ke, by); setPick([]); toast("Load sheet created. Load the last stop first"); })}>{busy ? <Spinner /> : null}Create load sheet · {pick.length} invoices · {total} cartons</button>
           </div>
         )}
       </div>

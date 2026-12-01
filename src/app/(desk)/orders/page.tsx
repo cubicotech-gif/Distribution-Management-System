@@ -1,4 +1,5 @@
 "use client";
+import { CORE } from "@/lib/flow";
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Plus, Search } from "lucide-react";
@@ -103,7 +104,7 @@ function Orders() {
     cur && document.getElementById(`row-${cur.o.id}`)?.scrollIntoView({ block: "nearest" });
   }, [cur?.o.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const tabs: { k: Tab; l: string; n?: number }[] = [
+  const allTabs: { k: Tab; l: string; n?: number }[] = [
     { k: "all", l: "All" },
     { k: "approval", l: "Needs approval", n: enriched.filter((e) => e.o.status === "booked" || (e.o.status === "hold" && !e.o.needsOwner)).length },
     { k: "owner", l: "Waiting for owner", n: enriched.filter((e) => e.o.status === "hold" && e.o.needsOwner).length },
@@ -112,6 +113,7 @@ function Orders() {
     { k: "delivery", l: "Out for delivery" },
     { k: "overdue", l: "Overdue customers" },
   ];
+  const tabs = CORE ? allTabs.filter((t) => ["all", "approval", "invoice", "delivery"].includes(t.k)) : allTabs;
 
   return (
     <div className="flex h-full flex-col gap-3">

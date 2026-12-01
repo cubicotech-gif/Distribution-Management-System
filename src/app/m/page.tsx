@@ -1,12 +1,14 @@
 "use client";
+import { CORE } from "@/lib/flow";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Route as RouteIcon, ClipboardList, Boxes, Truck, Wallet, LogOut, Moon, Sun, ChevronLeft, Minus, Plus, MapPin } from "lucide-react";
 import { useStore, useUser } from "@/lib/store";
-import { applySchemes, available, creditUsedPct, fmt, lineNet, orderTotal, totals, ago, unitRate } from "@/lib/calc";
-import type { Customer, Line, Order, OrderStatus, Product, ReturnReason, Unit } from "@/lib/types";
+import { applySchemes, available, deliveryTag, creditUsedPct, fmt, lineNet, orderTotal, totals, ago, unitRate } from "@/lib/calc";
+import type { Customer, Feedback, Line, Order, OrderStatus, Product, ReturnReason, Unit } from "@/lib/types";
 import { Avatar, ConfirmHost, CreditMeter, Meter, StatusChip, Thumb, Toaster, statusLabel, ViewSwitch, toast, useHydrated, useViewMode } from "@/components/ui";
 import { useTheme } from "@/components/AppShell";
+import { InvoiceDoc } from "@/components/OrderDetail";
 
 type Tab = "route" | "orders" | "stock" | "trip" | "collect";
 
@@ -19,12 +21,15 @@ export default function Mobile() {
   const role = user?.role;
   const tabs: { k: Tab; l: string; icon: React.ReactNode }[] =
     role === "delivery"
-      ? [{ k: "trip", l: "Deliveries", icon: <Truck size={20} /> }, { k: "stock", l: "Stock", icon: <Boxes size={20} /> }]
+      ? CORE
+        ? [{ k: "trip", l: "Deliveries", icon: <Truck size={20} /> }, { k: "collect", l: "Collect", icon: <Wallet size={20} /> }]
+        : [{ k: "trip", l: "Deliveries", icon: <Truck size={20} /> }, { k: "stock", l: "Stock", icon: <Boxes size={20} /> }]
       : role === "recovery"
       ? [{ k: "collect", l: "Collect", icon: <Wallet size={20} /> }, { k: "orders", l: "Invoices", icon: <ClipboardList size={20} /> }]
-      : [{ k: "route", l: "Route", icon: <RouteIcon size={20} /> }, { k: "orders", l: "Orders", icon: <ClipboardList size={20} /> }, { k: "stock", l: "Stock", icon: <Boxes size={20} /> }];
+      : [{ k: "route", l: "Route", icon: <RouteIcon size={20} /> }, { k: "orders", l: "Orders", icon: <ClipboardList size={20} /> }, { k: "stock", l: CORE ? "Products" : "Stock", icon: <Boxes size={20} /> }];
   const [tab, setTab] = useState<Tab | null>(null);
   const [order, setOrder] = useState<string | null>(null); // customer id for new order
+  const [custView, setCustView] = useState<string | null>(null); // customer page
 
   useEffect(() => {
     if (!ok) return;
@@ -35,6 +40,7 @@ export default function Mobile() {
   if (!ok || !user || !["booker", "delivery", "recovery"].includes(user.role)) return <div className="grid h-full place-items-center text-ink3">Loading…</div>;
   const cur = tab ?? tabs[0].k;
 
+  if (custView && !order) return <CustomerM customerId={custView} onBack={() => setCustView(null)} onOrder={() => { setOrder(custView); setCustView(null); }} />;
   if (order) return <NewOrderM customerId={order} onBack={() => setOrder(null)} onDone={() => { setOrder(null); setTab("orders"); }} />;
 
   return (
@@ -49,7 +55,7 @@ export default function Mobile() {
         <button className="p-2 text-ink2" onClick={() => { logout(); router.replace("/login"); }}><LogOut size={18} /></button>
       </header>
       <main className="min-h-0 flex-1 overflow-auto">
-        {cur === "route" && <RouteView onStart={setOrder} />}
+        {cur === "route" && <RouteView onStart={setOrder} onOpen={setCustView} />}
         {cur === "orders" && <OrdersView />}
         {cur === "stock" && <StockView />}
         {cur === "trip" && <TripView />}
@@ -70,7 +76,7 @@ export default function Mobile() {
 
 const DAY = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][new Date().getDay()];
 
-function RouteView({ onStart }: { onStart: (c: string) => void }) {
+function RouteView({ onStart, onOpen }: { onStart: (c: string) => void; onOpen: (c: string) => void }) {
   const user = useUser()!;
   const routes = useStore((s) => s.routes).filter((r) => r.bookerId === user.id);
   const allCustomers = useStore((s) => s.customers);
@@ -99,11 +105,12 @@ function RouteView({ onStart }: { onStart: (c: string) => void }) {
           return (
             <div key={c.id} className={`panel p-3.5 ${isNext ? "border-accent" : ""} ${blocked ? "opacity-70" : ""}`} style={isNext ? { boxShadow: "inset 4px 0 0 var(--accent), var(--shadow)" } : undefined}>
               <div className="flex items-start gap-3">
-                <div className="flex-1">
+                <button className="flex-1 text-left" onClick={() => onOpen(c.id)} aria-label={`Open ${c.name}`}>
                   <div className="text-[14.5px] font-semibold">{c.name}</div>
                   <div className="mt-0.5 flex items-center gap-1.5 text-[11.5px] text-ink3"><MapPin size={12} /> {c.area} · {(0.4 + i * 0.7).toFixed(1)} km</div>
                   <div className="num mt-1 text-xs text-ink2">Bal Rs. {fmt(c.balance)}</div>
-                </div>
+                  {(c.feedback ?? []).some((f) => f.status === "open") && <div className="mt-1 text-[11.5px] font-semibold text-[var(--warn-fg)]">{(c.feedback ?? []).filter((f) => f.status === "open").length} open complaint · tap to read</div>}
+                </button>
                 {blocked ? <span className="chip chip-bad">Blocked</span> : <span className={`chip ${d ? "chip-ok" : "chip-mute"}`}>{d ? "Ordered" : "Pending"}</span>}
               </div>
               {blocked && <div className="mt-2 text-[11.5px] font-semibold text-[var(--bad-fg)]">{c.blockedReason}. Collect payment, then ask the office to unblock.</div>}
@@ -117,6 +124,93 @@ function RouteView({ onStart }: { onStart: (c: string) => void }) {
   );
 }
 
+const TONE: Record<string, string> = { ok: "chip-ok", warn: "chip-warn", bad: "chip-bad", info: "chip-info", mute: "chip-mute" };
+
+function CustomerM({ customerId, onBack, onOrder }: { customerId: string; onBack: () => void; onOrder: () => void }) {
+  const user = useUser()!;
+  const c = useStore((s) => s.customers.find((x) => x.id === customerId))!;
+  const orders = useStore((s) => s.orders);
+  const returns = useStore((s) => s.returns);
+  const products = useStore((s) => s.products);
+  const addFeedback = useStore((s) => s.addFeedback);
+  const [open, setOpen] = useState<string | null>(null);
+  const [adding, setAdding] = useState(false);
+  const [kind, setKind] = useState<Feedback["kind"]>("complaint");
+  const [text, setText] = useState("");
+  const [ref, setRef] = useState("");
+  const [err, setErr] = useState("");
+  const past = orders.filter((o) => o.customerId === c.id && o.status !== "cancelled").sort((a, b) => b.createdAt - a.createdAt);
+  const fb = [...(c.feedback ?? [])].sort((a, b) => b.at - a.at);
+  const save = () => {
+    if (text.trim().length < 5) { setErr("Write a few words so the office understands"); return; }
+    addFeedback(c.id, { kind, text: text.trim(), orderId: ref || undefined }, user.initials);
+    setText(""); setRef(""); setErr(""); setAdding(false);
+    toast(kind === "complaint" ? "Complaint sent to the back office" : "Saved");
+  };
+  return (
+    <>
+      <header className="shrink-0 border-b border-line bg-panel px-3 py-3">
+        <div className="flex items-center gap-2"><button className="p-1.5" onClick={onBack} aria-label="Back"><ChevronLeft size={22} /></button>
+          <div className="flex-1"><div className="text-[11px] text-ink3">{c.area} · {c.phone}</div><div className="text-[16px] font-bold leading-tight">{c.name}</div></div></div>
+      </header>
+      <main className="min-h-0 flex-1 space-y-3 overflow-auto p-3">
+        <div className="panel p-3">
+          <div className="flex justify-between text-xs"><span className="num">Balance Rs. {fmt(c.balance)}</span><span className="font-semibold text-ink2">{c.type === "credit" ? `${creditUsedPct(c)}% of limit used` : "Cash customer"}</span></div>
+          {c.type === "credit" && <div className="mt-1.5"><Meter pct={creditUsedPct(c)} /></div>}
+          {c.status === "blocked" && <div className="mt-2 text-[12px] font-semibold text-[var(--bad-fg)]">Blocked: {c.blockedReason}</div>}
+          {c.termsNote && <div className="mt-2 text-[12px] text-ink2"><b>Terms:</b> {c.termsNote}</div>}
+          {c.promise && <div className="mt-2 text-[12px] text-ink2">Promised Rs. {fmt(c.promise.amount)} by {c.promise.date}</div>}
+        </div>
+
+        <div className="flex gap-2">
+          <button className="btn btn-primary h-11 flex-[2] justify-center" disabled={c.status === "blocked"} onClick={onOrder}>Start order →</button>
+          <button className="btn h-11 flex-1 justify-center" onClick={() => setAdding(!adding)}>{adding ? "Cancel" : "+ Note"}</button>
+        </div>
+
+        {adding && (
+          <div className="panel space-y-2.5 p-3">
+            <div className="flex gap-1.5">{(["complaint", "feedback", "note"] as const).map((k) => <button key={k} onClick={() => setKind(k)} className={`h-9 flex-1 rounded-lg border text-[12.5px] font-semibold capitalize ${kind === k ? "border-accent bg-accentsoft text-accent" : "border-line bg-panel text-ink2"}`}>{k}</button>)}</div>
+            <select className="field h-11" aria-label="About which order" value={ref} onChange={(e) => setRef(e.target.value)}><option value="">Not about one order</option>{past.map((o) => <option key={o.id} value={o.id}>{o.invoiceNo ?? o.folio} · {new Date(o.createdAt).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}</option>)}</select>
+            <textarea className="field min-h-[84px]" aria-label="Details" placeholder={kind === "complaint" ? "What went wrong?" : kind === "feedback" ? "What did the shopkeeper say?" : "Anything the next visit should know"} value={text} onChange={(e) => setText(e.target.value)} />
+            {err && <div className="text-xs font-semibold text-[var(--bad-fg)]">{err}</div>}
+            <button className="btn btn-primary h-11 w-full justify-center" onClick={save}>{kind === "complaint" ? "Send complaint to the office" : "Save"}</button>
+          </div>
+        )}
+
+        <div>
+          <div className="th mb-1.5">Complaints, feedback and notes</div>
+          {fb.length === 0 && <div className="py-3 text-center text-xs text-ink3">Nothing written yet</div>}
+          <div className="space-y-2">{fb.map((f) => (
+            <div key={f.id} className="panel p-3 text-[12.5px]">
+              <div className="flex items-center gap-2"><span className={`chip ${f.kind === "complaint" ? (f.status === "open" ? "chip-warn" : "chip-ok") : "chip-mute"} capitalize`}>{f.kind === "complaint" ? (f.status === "open" ? "Complaint · open" : "Complaint · resolved") : f.kind}</span><span className="num text-[11px] text-ink3">{ago(f.at)}{f.orderId ? ` · ${past.find((o) => o.id === f.orderId)?.invoiceNo ?? ""}` : ""}</span></div>
+              <div className="mt-1.5">{f.text}</div>
+              {f.reply && <div className="mt-1.5 rounded-lg bg-accentwash px-2.5 py-1.5 text-[12px]"><b>Office replied:</b> {f.reply.text}</div>}
+              {f.kind === "complaint" && f.status === "open" && <div className="mt-1.5 text-[11.5px] text-ink3">Waiting for the back office to reply</div>}
+            </div>))}</div>
+        </div>
+
+        <div>
+          <div className="th mb-1.5">Previous orders</div>
+          {past.length === 0 && <div className="py-3 text-center text-xs text-ink3">First order for this shop</div>}
+          <div className="space-y-2">{past.map((o) => {
+            const tag = deliveryTag(o, returns);
+            return (
+              <div key={o.id} className="panel overflow-hidden">
+                <button className="flex w-full items-center gap-3 p-3 text-left" onClick={() => setOpen(open === o.id ? null : o.id)} aria-expanded={open === o.id}>
+                  <div className="min-w-0 flex-1"><div className="num text-[13px] font-semibold">{o.invoiceNo ?? o.folio}</div><div className="text-[11px] text-ink3">{new Date(o.createdAt).toLocaleDateString("en-GB", { day: "numeric", month: "short" })} · {ago(o.createdAt)}</div></div>
+                  <div className="flex flex-col items-end gap-1"><span className="num text-[13px] font-semibold">{fmt(orderTotal(o))}</span><span className={`chip ${TONE[tag.tone]}`}>{tag.label}</span></div>
+                </button>
+                {open === o.id && <div className="border-t border-line bg-[var(--hover)] px-3 py-2 text-[12px]">{o.lines.map((l, k) => <div key={k} className="flex justify-between py-0.5"><span>{products.find((p) => p.id === l.productId)?.name}</span><span className="num font-semibold">{l.qty} {l.unit}</span></div>)}</div>}
+              </div>
+            );
+          })}</div>
+        </div>
+      </main>
+      <Toaster />
+    </>
+  );
+}
+
 function CatalogGrid({ products, onPick, mode, cat }: { products: Product[]; onPick?: (p: Product) => void; mode: "tiles" | "table" | "compact"; cat: string }) {
   const list = products.filter((p) => cat === "all" || p.category === cat);
   if (mode === "tiles")
@@ -126,7 +220,7 @@ function CatalogGrid({ products, onPick, mode, cat }: { products: Product[]; onP
           const a = Math.floor(available(p) / p.packSize);
           return (
             <button key={p.id} disabled={!!onPick && a === 0} onClick={() => onPick?.(p)} className="panel flex flex-col gap-2 p-3 text-left active:scale-[0.98] disabled:opacity-60">
-              <div className="flex items-start justify-between"><Thumb p={p} size={44} /><span className={`chip num ${a === 0 ? "chip-bad" : a < p.reorder / p.packSize ? "chip-warn" : "chip-ok"}`}>{a === 0 ? "Out" : a}</span></div>
+              <div className="flex items-start justify-between"><Thumb p={p} size={44} /><span className={`chip num ${a === 0 ? "chip-bad" : a < p.reorder / p.packSize ? "chip-warn" : "chip-ok"}`}>{a === 0 ? "Out" : `${a} ctn`}</span></div>
               <div className="text-[13px] font-semibold leading-snug">{p.name}</div>{p.batches.some((b) => b.clearance) && <span className="chip chip-info self-start !py-0 text-[10px]">Short-expiry deal</span>}
               <div className="num mt-auto text-[15px] font-bold">{fmt(p.cartonPrice)}<span className="ml-1 text-[10px] font-medium text-ink3">/ctn</span></div>
             </button>
@@ -143,7 +237,7 @@ function CatalogGrid({ products, onPick, mode, cat }: { products: Product[]; onP
             <Thumb p={p} size={mode === "compact" ? 26 : 38} />
             <div className="min-w-0 flex-1"><div className="truncate text-[13.5px] font-semibold">{p.name}</div>{mode !== "compact" && <div className="num text-[11px] text-ink3">{p.category}</div>}</div>
             <div className="num text-[13px] font-bold">{fmt(p.cartonPrice)}</div>
-            <span className={`chip num ${a === 0 ? "chip-bad" : "chip-ok"}`}>{a === 0 ? "Out" : a}</span>
+            <span className={`chip num ${a === 0 ? "chip-bad" : "chip-ok"}`}>{a === 0 ? "Out" : `${a} ctn`}</span>
           </button>
         );
       })}
@@ -369,6 +463,7 @@ function TripView() {
   const waiting = myTrips.filter((t) => t.status === "loading");
   const confirmLoaded = useStore((s) => s.confirmLoaded);
   const unassigned = orders.filter((o) => o.status === "invoiced" && !trips.some((t) => t.orderIds.includes(o.id)));
+  const [invFor, setInvFor] = useState<string | null>(null);
   const rOrder = orders.find((o) => o.id === ret);
   return (
     <div className="space-y-3 p-4">
@@ -399,6 +494,7 @@ function TripView() {
             </div>
             <div className="mt-2 space-y-0.5 text-xs text-ink2">{o.lines.map((l, k) => <div key={k} className="flex justify-between"><span>{products.find((p) => p.id === l.productId)?.name}</span><span className="num font-semibold">{l.qty} {l.unit}</span></div>)}</div>
             <div className="mt-3 flex gap-2">
+              <button className="btn h-12 justify-center px-4" onClick={() => setInvFor(o.id)}>Invoice</button>
               <button className="btn h-12 flex-1 justify-center" onClick={() => { setRet(o.id); setPid(o.lines[0].productId); setQty(1); }}>Return / refuse</button>
               <button className="btn btn-primary h-12 flex-[2] justify-center text-[15px]" onClick={() => { deliver(o.id, user.initials); toast("Delivered. KE will collect the signature"); }}>Delivered ✓</button>
             </div>
@@ -409,6 +505,7 @@ function TripView() {
       {out.length === 0 && waiting.length === 0 && <div className="py-12 text-center text-ink3">No trip assigned. The warehouse creates a load sheet when invoices are ready.</div>}
       {done.length > 0 && <div className="th pt-2">Done</div>}
       {done.map((o) => <div key={o.id} className="flex items-center justify-between rounded-xl border border-line px-3 py-2.5 text-ink2"><span>{customers.find((c) => c.id === o.customerId)?.name}</span><StatusChip status={o.status} /></div>)}
+      {invFor && orders.find((o) => o.id === invFor) && <InvoiceDoc o={orders.find((o) => o.id === invFor)!} onClose={() => setInvFor(null)} />}
       {rOrder && (
         <div className="fixed inset-0 z-50 flex items-end bg-black/40" onClick={() => setRet(null)}>
           <div className="mx-auto w-full max-w-[430px] space-y-3 rounded-t-2xl bg-panel p-4" onClick={(e) => e.stopPropagation()}>
@@ -453,7 +550,7 @@ function CollectView() {
   const user = useUser()!;
   const [amt, setAmt] = useState<Record<string, number>>({});
   const trips = useStore((s) => s.trips);
-  const mine = trips.filter((t) => t.keId === user.id && t.status !== "closed").flatMap((t) => t.orderIds);
+  const mine = trips.filter((t) => (t.keId === user.id || t.driverId === user.id) && t.status !== "closed").flatMap((t) => t.orderIds);
   const open = useMemo(() => orders.filter((o) => mine.includes(o.id) && o.status === "delivered" && !o.filed), [orders, mine]); // eslint-disable-line react-hooks/exhaustive-deps
   const cash = payments.filter((p) => p.by === user.initials && p.mode === "cash" && Date.now() - p.at < 86400000).reduce((s, p) => s + p.amount, 0);
   return (

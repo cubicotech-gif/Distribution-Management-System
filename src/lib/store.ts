@@ -8,7 +8,7 @@ import { ADJ_CODES } from "./types";
 import { lineDelta } from "./counts";
 import { applySchemes, available, isExpired, orderDue, sellable, orderTotal, pcsOf, totals, unpaidOrders } from "./calc";
 import type {
-  Activity, Allocation, Approval, Customer, Line, Order, OrderStatus, Payment, Product, PurchaseOrder,
+  Activity, Allocation, Approval, Customer, Feedback, Line, Order, OrderStatus, Payment, Product, PurchaseOrder,
   AdjCode, CreditNote, Handover, Bin, ChangeEntry, CountLine, CountSession, Destruction, Disposition, EntryKind, Grn, GrnLine, PriceChange, PriceList, ProductStatus, ReturnNote, ReturnReason, Role, Route, Scheme, StockAdj, StockEntry, StockMove, Supplier, SupplierReturn, Trip, User,
 } from "./types";
 
@@ -148,6 +148,8 @@ interface State {
   // money
   collect: (customerId: string, amount: number, by: string, orderId?: string, mode?: Payment["mode"], cheque?: { no: string; bank: string; date: string }) => void;
   chequeAction: (ids: string[], action: "deposit" | "clear" | "bounce", by: string, note?: string) => string | undefined;
+  addFeedback: (customerId: string, f: { kind: Feedback["kind"]; text: string; orderId?: string }, by: string) => void;
+  resolveFeedback: (customerId: string, id: string, reply: string, by: string) => void;
   confirmLoaded: (tripId: string, by: string) => void;
   setPromise: (customerId: string, date: string, amount: number, by: string) => void;
   addFollowUp: (customerId: string, text: string, by: string) => void;
@@ -595,6 +597,22 @@ export const useStore = create<State>()(
           activity: log(s, `${by} marked ${sel.length} cheque${sel.length > 1 ? "s" : ""} ${next}${slipNo ? ` (slip ${slipNo})` : ""}: ${names}${action === "bounce" ? ". Amount put back on the customer's account" : ""}`),
         });
         return slipNo;
+      },
+
+      addFeedback: (customerId, f, by) => {
+        const s = get();
+        const c = s.customers.find((x) => x.id === customerId);
+        if (!c) return;
+        const item: Feedback = { id: uid(), at: Date.now(), by, kind: f.kind, text: f.text, orderId: f.orderId, status: f.kind === "complaint" ? "open" : "resolved" };
+        set({
+          customers: s.customers.map((x) => (x.id === customerId ? { ...x, feedback: [item, ...(x.feedback ?? [])] } : x)),
+          activity: log(s, `${by} logged ${f.kind === "complaint" ? "a complaint" : f.kind === "feedback" ? "feedback" : "a note"} for ${c.name}`),
+        });
+      },
+
+      resolveFeedback: (customerId, id, reply, by) => {
+        const s = get();
+        set({ customers: s.customers.map((x) => (x.id === customerId ? { ...x, feedback: (x.feedback ?? []).map((f) => (f.id === id ? { ...f, status: "resolved", reply: { at: Date.now(), by, text: reply } } : f)) } : x)) });
       },
 
       confirmLoaded: (tripId, by) => {
@@ -1188,8 +1206,8 @@ export const useStore = create<State>()(
       setBookerTarget: (id, target) => set((s) => ({ users: s.users.map((u) => (u.id === id ? { ...u, target } : u)) })),
     }),
     {
-      name: "zarie-dms-v14",
-      version: 14,
+      name: "zarie-dms-v15",
+      version: 15,
       // The signed-in user belongs to this tab only; the business data is shared by every tab.
       partialize: (s) => Object.fromEntries(Object.entries(s).filter(([k]) => k !== "userId")) as unknown as State,
     }
@@ -1242,6 +1260,6 @@ export type { Role };
 // Keep open tabs in step: when another tab changes the data, pick it up straight away.
 if (typeof window !== "undefined") {
   window.addEventListener("storage", (e) => {
-    if (e.key === "zarie-dms-v14") useStore.persist.rehydrate();
+    if (e.key === "zarie-dms-v15") useStore.persist.rehydrate();
   });
 }

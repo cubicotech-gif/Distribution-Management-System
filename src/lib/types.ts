@@ -50,6 +50,17 @@ export interface Product {
   lastCount?: number; // when this product was last counted
 }
 
+export interface Feedback {
+  id: string;
+  at: number;
+  by: string; // initials of the booker or staff member who wrote it
+  kind: "complaint" | "feedback" | "note";
+  text: string;
+  orderId?: string;
+  status: "open" | "resolved";
+  reply?: { at: number; by: string; text: string };
+}
+
 export interface Customer {
   id: string;
   name: string;
@@ -66,6 +77,7 @@ export interface Customer {
   termsNote?: string; // special terms agreed with this customer
   promise?: { date: string; amount: number; by: string; at: number; broken?: boolean }; // promise to pay, date is yyyy-mm-dd
   followUps?: { at: number; by: string; text: string }[];
+  feedback?: Feedback[]; // complaints, feedback and visit notes raised by bookers
   holdLog?: { at: number; by: string; action: "hold" | "release"; reason: string }[];
   balance: number;
   oldestDue: number; // age in days of the oldest opening balance
