@@ -189,3 +189,9 @@ The demo opens in core mode: one booker (Muhammad Sabir), three customers on the
 - Delivery boy sees the loading card, taps "Goods are on my truck. Leave warehouse". If the warehouse supplied less, the button stays disabled until Back Office re-issues the corrected invoice (Fix invoice tab, suffix -R1).
 - If the warehouse refuses an order, it returns to Back Office on hold with the reason, the invoice is withdrawn, and the booker sees why.
 - Tests: core.js, nf1.js, nf2r.js.
+
+## J. Hub logins (NF3, core mode)
+
+- **Operations manager** (`/ops`): weekly route of every booker (add, remove, swap shops per day), move a shop to another booker, stock on the shelf with reorder flags, open factory orders; sidebar also opens Reorder planner, Orders & GRN, Products, Stock, Customers, Suppliers.
+- **Accounts** (`/acct`): cheques in hand and bounced, trips on the road, what each customer owes, collections by person for 7 days; sidebar opens Recovery, Trip settlement and the cheque register.
+- Back Office keeps its own screens and reads the same data. Test: nf3.js.

@@ -1361,6 +1361,8 @@ export const HOME: Record<Role, string> = {
   sales: "/dashboard",
   warehouse: "/dashboard",
   purchasing: "/dashboard",
+  ops: "/ops",
+  accounts: "/acct",
   booker: "/m",
   delivery: "/m",
   recovery: "/m",

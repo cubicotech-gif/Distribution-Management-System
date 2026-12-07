@@ -1,6 +1,6 @@
 "use client";
 import { useRouter } from "next/navigation";
-import { ClipboardList, Truck, PackageCheck, ShieldCheck, Smartphone, Wallet } from "lucide-react";
+import { ClipboardList, Truck, PackageCheck, ShieldCheck, Smartphone, Wallet, MapPinned, Landmark } from "lucide-react";
 import { HOME, useStore } from "@/lib/store";
 import { Avatar, useHydrated } from "@/components/ui";
 import { homeFor } from "@/lib/perm";
@@ -8,7 +8,7 @@ import { CORE, CORE_HOME, CORE_USERS } from "@/lib/flow";
 
 const ICON: Record<string, React.ReactNode> = {
   admin: <ShieldCheck size={18} />, sales: <ClipboardList size={18} />, warehouse: <Truck size={18} />,
-  purchasing: <PackageCheck size={18} />, booker: <Smartphone size={18} />, delivery: <Truck size={18} />, recovery: <Wallet size={18} />,
+  purchasing: <PackageCheck size={18} />, ops: <MapPinned size={18} />, accounts: <Landmark size={18} />, booker: <Smartphone size={18} />, delivery: <Truck size={18} />, recovery: <Wallet size={18} />,
 };
 const DESC: Record<string, string> = {
   admin: "Read-only dashboards, approvals for exceptions, reports, team targets",
@@ -17,6 +17,8 @@ const DESC: Record<string, string> = {
   storekeeper: "Receive, put away, count, pick and pack orders, load trucks, handle returns",
   picker: "Picks and packs orders. Other screens are view only",
   loader: "Loads trucks and dispatches. Other screens are view only",
+  ops: "Routes, shops, products and stock, factory orders, inventory",
+  accounts: "Payments, cheques and bounces, trip cash, settle against customers",
   purchasing: "Reorder planner, factory POs, GRN approval, supplier returns",
   booker: "Mobile: route, book orders, live stock",
   delivery: "Mobile: today's deliveries, signature",

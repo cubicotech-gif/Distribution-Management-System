@@ -23,7 +23,7 @@ export default function Customers() {
   const setStatus = useStore((s) => s.setCustomerStatus);
   const move = useStore((s) => s.moveCustomers);
   const user = useUser();
-  const canEdit = user?.role === "sales";
+  const canEdit = user?.role === "sales" || user?.role === "ops";
   const [view, setView] = useViewMode("customers", "table");
   const [q, setQ] = useState("");
   const [seg, setSeg] = useState<Seg>("all");

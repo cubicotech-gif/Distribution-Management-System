@@ -8,8 +8,10 @@ export const CORE_NAV: Record<string, string[]> = {
   admin: ["/dashboard", "/approvals", "/orders"],
   sales: ["/orders", "/invoices", "/customers"],
   warehouse: ["/confirm", "/stock"],
+  ops: ["/ops", "/planner", "/receiving", "/products", "/stock", "/customers", "/suppliers"],
+  accounts: ["/acct", "/recovery", "/settlements", "/accounts"],
 };
 export const inCore = (role: string, href: string) => !CORE || !CORE_NAV[role] || CORE_NAV[role].includes(href);
 /** Logins shown on the sign-in screen in core mode. */
-export const CORE_USERS = new Set(["u-admin", "u-sales", "u-wh", "u-b1", "u-d1"]);
-export const CORE_HOME: Record<string, string> = { admin: "/dashboard", sales: "/orders", warehouse: "/confirm", booker: "/m", delivery: "/m", recovery: "/m", purchasing: "/dashboard" };
+export const CORE_USERS = new Set(["u-admin", "u-sales", "u-wh", "u-ops", "u-acc", "u-b1", "u-d1"]);
+export const CORE_HOME: Record<string, string> = { admin: "/dashboard", sales: "/orders", warehouse: "/confirm", booker: "/m", delivery: "/m", recovery: "/m", purchasing: "/dashboard", ops: "/ops", accounts: "/acct" };

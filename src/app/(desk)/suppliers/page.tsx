@@ -14,7 +14,7 @@ export default function Suppliers() {
   const grns = useStore((s) => s.grns);
   const upsert = useStore((s) => s.upsertSupplier);
   const del = useStore((s) => s.deleteSupplier);
-  const canEdit = useUser()?.role === "purchasing";
+  const canEdit = ["purchasing", "ops"].includes(useUser()?.role ?? "");
   const [edit, setEdit] = useState<Supplier | null>(null);
   return (
     <div className="flex h-full flex-col gap-3">

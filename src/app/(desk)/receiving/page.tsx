@@ -29,7 +29,7 @@ export default function Receiving() {
   const by = user?.initials ?? "—";
   const inWh = role === "warehouse";
   const isWh = can(user, "inbound");
-  const isPur = role === "purchasing";
+  const isPur = role === "purchasing" || role === "ops";
   const purchases = useStore((s) => s.purchases);
   const grns = useStore((s) => s.grns);
   const products = useStore((s) => s.products);

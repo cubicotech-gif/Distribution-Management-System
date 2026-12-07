@@ -8,6 +8,8 @@ export const USERS: User[] = [
   { id: "u-admin", name: "Zarie Khan", initials: "ZK", role: "admin", title: "Owner" },
   { id: "u-sales", name: "Kamran Hussain", initials: "KH", role: "sales", title: "Back Office" },
   { id: "u-wh", name: "Imran Ali", initials: "IA", role: "warehouse", whRole: "storekeeper", title: "Warehouse" },
+  { id: "u-ops", name: "Hassan Raza", initials: "HR", role: "ops", title: "Operations manager" },
+  { id: "u-acc", name: "Nadia Farooq", initials: "NF", role: "accounts", title: "Accounts" },
   { id: "u-pur", name: "Saima Noor", initials: "SN", role: "purchasing", title: "Purchasing" },
   { id: "u-b1", name: "Muhammad Sabir", initials: "MS", role: "booker", title: "Booker", target: 1500000, baseline: 920000 },
   { id: "u-b2", name: "Zeeshan Ahmed", initials: "ZA", role: "booker", title: "Booker", target: 1400000, baseline: 1180000 },

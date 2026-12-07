@@ -17,6 +17,8 @@ import { abcClasses, dueInfo } from "@/lib/counts";
 type Badge = "counts" | "pack" | "putaway" | "orders" | "pick" | "invoice" | "receive" | "approvals" | "returns" | "dispatch" | "settle" | "plan";
 type Nav = { href: string; label: string; icon: React.ComponentType<{ size?: number }>; roles: Role[]; badge?: Badge };
 const NAV: Nav[] = [
+  { href: "/ops", label: "Operations hub", icon: LayoutGrid, roles: ["ops"] },
+  { href: "/acct", label: "Accounts hub", icon: LayoutGrid, roles: ["accounts"] },
   { href: "/dashboard", label: "Today", icon: LayoutGrid, roles: ["admin", "sales", "purchasing", "warehouse"] },
   // Owner
   { href: "/approvals", label: "Approvals", icon: ShieldCheck, roles: ["admin"], badge: "approvals" },
@@ -26,12 +28,12 @@ const NAV: Nav[] = [
   { href: "/orders", label: "Orders", icon: ClipboardList, roles: ["admin", "sales"], badge: "orders" },
   { href: "/invoices", label: "Invoices", icon: FileText, roles: ["sales"], badge: "invoice" },
   { href: "/notes", label: "Credit & debit notes", icon: FileText, roles: ["sales", "admin"] },
-  { href: "/recovery", label: "Recovery", icon: Wallet, roles: ["sales"] },
-  { href: "/accounts", label: "Accounts", icon: FileSpreadsheet, roles: ["sales", "admin"] },
-  { href: "/settlements", label: "Trip settlement", icon: Landmark, roles: ["sales"], badge: "settle" },
-  { href: "/customers", label: "Customers", icon: Users, roles: ["admin", "sales"] },
+  { href: "/recovery", label: "Recovery", icon: Wallet, roles: ["sales", "accounts"] },
+  { href: "/accounts", label: "Accounts", icon: FileSpreadsheet, roles: ["sales", "admin", "accounts"] },
+  { href: "/settlements", label: "Trip settlement", icon: Landmark, roles: ["sales", "accounts"], badge: "settle" },
+  { href: "/customers", label: "Customers", icon: Users, roles: ["admin", "sales", "ops"] },
   { href: "/routes", label: "Routes", icon: MapPinned, roles: ["sales", "admin"] },
-  { href: "/products", label: "Catalog & prices", icon: Package, roles: ["sales"] },
+  { href: "/products", label: "Catalog & prices", icon: Package, roles: ["sales", "ops"] },
   { href: "/changelog", label: "Change log", icon: History, roles: ["sales", "admin"] },
   // Warehouse
   { href: "/receiving", label: "Inbound (GRN)", icon: PackageCheck, roles: ["warehouse"], badge: "receive" },
@@ -45,11 +47,11 @@ const NAV: Nav[] = [
   { href: "/counts", label: "Counts", icon: ClipboardCheck, roles: ["warehouse", "admin"], badge: "counts" },
   { href: "/wh-reports", label: "Warehouse reports", icon: FileSpreadsheet, roles: ["warehouse", "purchasing", "admin"] },
   // Purchasing
-  { href: "/planner", label: "Reorder planner", icon: Gauge, roles: ["purchasing"], badge: "plan" },
-  { href: "/receiving", label: "Orders & GRN", icon: PackageCheck, roles: ["purchasing"], badge: "receive" },
+  { href: "/planner", label: "Reorder planner", icon: Gauge, roles: ["purchasing", "ops"], badge: "plan" },
+  { href: "/receiving", label: "Orders & GRN", icon: PackageCheck, roles: ["purchasing", "ops"], badge: "receive" },
   { href: "/supplier-returns", label: "Supplier returns", icon: Undo2, roles: ["purchasing"] },
-  { href: "/suppliers", label: "Suppliers", icon: Building2, roles: ["purchasing", "admin"] },
-  { href: "/stock", label: "Stock", icon: Boxes, roles: ["admin", "sales", "warehouse", "purchasing"] },
+  { href: "/suppliers", label: "Suppliers", icon: Building2, roles: ["purchasing", "admin", "ops"] },
+  { href: "/stock", label: "Stock", icon: Boxes, roles: ["admin", "sales", "warehouse", "purchasing", "ops"] },
 ];
 
 export function useTheme() {
@@ -154,7 +156,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
     invoice: orders.filter((o) => o.status === "picked" && o.packed).length,
     pack: orders.filter((o) => o.status === "picked" && !o.packed).length,
     counts: (() => { const cl = abcClasses(products); return products.filter((p) => p.status !== "unlisted" && p.batches.some((b) => b.qty > 0) && dueInfo(p, cl[p.id]).due).length + countSessions.filter((c) => c.status === "counting" || c.status === "review").length; })(),
-    receive: user?.role === "purchasing"
+    receive: user?.role === "purchasing" || user?.role === "ops"
       ? grnsAll.filter((g) => g.status === "counted").length + purchases.filter((p) => (p.status === "ordered" || p.status === "partial") && p.expectedAt < Date.now() - 12 * 3600000).length
       : purchases.filter((p) => (p.status === "ordered" || p.status === "partial") && p.expectedAt < new Date().setHours(23, 59, 59, 999)).length + grnsAll.filter((g) => g.status === "counting").length,
     approvals: approvals.filter((a) => a.status === "pending").length,

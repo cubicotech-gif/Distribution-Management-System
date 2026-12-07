@@ -32,7 +32,7 @@ function Products() {
   const delList = useStore((s) => s.deletePriceList);
   const user = useUser();
   const by = user?.initials ?? "—";
-  const canEdit = user?.role === "sales";
+  const canEdit = user?.role === "sales" || user?.role === "ops";
   const [tab, setTab] = useState<Tab>((params.get("tab") as Tab) || "products");
   const [view, setView] = useViewMode("catalog", "tiles");
   const [q, setQ] = useState("");

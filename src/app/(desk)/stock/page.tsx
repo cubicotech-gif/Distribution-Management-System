@@ -22,7 +22,7 @@ function StockTab({ onLedger, onTrace }: { onLedger: (productId: string) => void
   const user = useUser();
   const role = user?.role;
   const canCount = can(user, "count");
-  const showCost = role === "admin" || role === "purchasing";
+  const showCost = role === "admin" || role === "purchasing" || role === "ops";
   const [q, setQ] = useState(params.get("q") ?? "");
   const [view, setView] = useViewMode("stock", "table");
   const [cat, setCat] = useState("all");

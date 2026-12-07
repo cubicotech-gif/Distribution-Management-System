@@ -1,5 +1,5 @@
 export type WhRole = "storekeeper" | "picker" | "loader";
-export type Role = "admin" | "sales" | "warehouse" | "purchasing" | "booker" | "delivery" | "recovery";
+export type Role = "admin" | "sales" | "warehouse" | "purchasing" | "ops" | "accounts" | "booker" | "delivery" | "recovery";
 
 export interface User {
   id: string;
