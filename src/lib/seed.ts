@@ -16,6 +16,11 @@ export const USERS: User[] = [
   { id: "u-r1", name: "Farhan Malik", initials: "FM", role: "recovery", title: "Recovery (KE)" },
 ];
 
+// Core demo: the booker visits all three shops every day so the route is never empty. He can edit the plan in the app.
+const DAYS_ALL = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+for (const u of USERS) if (u.role === "booker") u.routePlan = Object.fromEntries(DAYS_ALL.map((d) => [d, []]));
+if (CORE) { const b1 = USERS.find((u) => u.id === "u-b1"); if (b1) b1.routePlan = Object.fromEntries(DAYS_ALL.map((d) => [d, ["c1", "c2", "c3"]])); }
+
 type B = [string, string, number]; // batch no, expiry, cartons
 const P = (
   id: string, code: string, name: string, brand: string, supplier: string, packSize: number, cartonPrice: number,

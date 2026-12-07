@@ -7,6 +7,7 @@ export interface User {
   initials: string;
   role: Role;
   title: string;
+  routePlan?: Record<string, string[]>; // booker: customer ids to visit on each weekday (Mon..Sun)
   whRole?: WhRole; // which kind of warehouse worker (warehouse users only)
   target?: number; // monthly sales target (bookers)
   baseline?: number; // sales already achieved this month before the demo started

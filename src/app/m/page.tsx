@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { Route as RouteIcon, ClipboardList, Boxes, Truck, Wallet, LogOut, Moon, Sun, ChevronLeft, Minus, Plus, MapPin } from "lucide-react";
 import { useStore, useUser } from "@/lib/store";
 import { applySchemes, available, deliveryTag, creditUsedPct, fmt, lineNet, orderTotal, totals, ago, unitRate } from "@/lib/calc";
-import type { Customer, Feedback, Line, Order, OrderStatus, Product, ReturnReason, Unit } from "@/lib/types";
+import type { Customer, Feedback, PriceList, Scheme, Line, Order, OrderStatus, Product, ReturnReason, Unit } from "@/lib/types";
 import { Avatar, ConfirmHost, CreditMeter, Meter, StatusChip, Thumb, Toaster, statusLabel, ViewSwitch, toast, useHydrated, useViewMode } from "@/components/ui";
 import { useTheme } from "@/components/AppShell";
 import { InvoiceDoc } from "@/components/OrderDetail";
@@ -74,28 +74,50 @@ export default function Mobile() {
   );
 }
 
-const DAY = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][new Date().getDay()];
+const WEEK = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+const JS_DAY = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const todayName = () => JS_DAY[new Date().getDay()];
+const dateOf = (d: string) => { const now = new Date(); const diff = (WEEK.indexOf(d) - ((now.getDay() + 6) % 7)); const t = new Date(now); t.setDate(now.getDate() + diff); return t; };
 
 function RouteView({ onStart, onOpen }: { onStart: (c: string) => void; onOpen: (c: string) => void }) {
   const user = useUser()!;
-  const routes = useStore((s) => s.routes).filter((r) => r.bookerId === user.id);
+  const me = useStore((s) => s.users.find((u) => u.id === user.id)) ?? user;
   const allCustomers = useStore((s) => s.customers);
   const orders = useStore((s) => s.orders);
-  const today = routes.filter((r) => r.days.includes(DAY));
-  const shown = today.length ? today : routes;
-  const customers = allCustomers.filter((c) => shown.some((r) => r.name === c.route));
-  const todayStart = new Date(); todayStart.setHours(0, 0, 0, 0);
-  const done = (c: Customer) => orders.some((o) => o.customerId === c.id && o.bookerId === user.id && o.createdAt >= todayStart.getTime() && o.status !== "cancelled");
+  const setPlan = useStore((s) => s.setRoutePlan);
+  const [day, setDay] = useState(todayName());
+  const [edit, setEdit] = useState(false);
+  const mine = allCustomers.filter((c) => c.bookerId === user.id);
+  const plan = me.routePlan ?? {};
+  const ids = plan[day] ?? [];
+  const customers = ids.map((id) => mine.find((c) => c.id === id)).filter((c): c is Customer => !!c);
+  const isToday = day === todayName();
+  const dayStart = dateOf(day); dayStart.setHours(0, 0, 0, 0);
+  const dayEnd = dayStart.getTime() + 86400000;
+  const done = (c: Customer) => orders.some((o) => o.customerId === c.id && o.bookerId === user.id && o.createdAt >= dayStart.getTime() && o.createdAt < dayEnd && o.status !== "cancelled");
   const visited = customers.filter(done).length;
-  const next = customers.find((c) => !done(c) && c.status === "active");
+  const next = isToday ? customers.find((c) => !done(c) && c.status === "active") : undefined;
+  const unplanned = mine.filter((c) => !WEEK.some((d) => (plan[d] ?? []).includes(c.id)));
   return (
     <div className="p-4">
       <div className="mb-3">
-        <div className="th">{today.length ? "Today's route" : "No visit scheduled today"}</div>
-        <div className="text-[20px] font-bold leading-tight">{new Date().toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "short" })}</div>
-        <div className="mt-2 flex items-center justify-between text-xs text-ink2"><span><span className="num font-semibold text-ink">{visited}</span> of {customers.length} visits done</span><span className="num">{shown.map((r) => r.name).join(" · ")}</span></div>
-        <div className="mt-1.5"><Meter pct={customers.length ? (visited / customers.length) * 100 : 0} /></div>
-        {!today.length && routes.length > 0 && <div className="mt-2 text-[11.5px] text-ink3">Showing all your routes. {routes.map((r) => `${r.name}: ${r.days.join(", ")}`).join(" · ")}</div>}
+        <div className="flex items-center justify-between">
+          <div><div className="th">{isToday ? "Today's route" : `${day} route`}</div>
+            <div className="text-[20px] font-bold leading-tight">{dateOf(day).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "short" })}</div></div>
+          <button className="btn h-9" onClick={() => setEdit(true)}>Edit plan</button>
+        </div>
+        <div className="-mx-4 mt-3 flex gap-1.5 overflow-x-auto px-4 pb-1" role="tablist" aria-label="Week">
+          {WEEK.map((d) => (
+            <button key={d} role="tab" aria-selected={day === d} onClick={() => setDay(d)} className={`flex h-14 w-12 shrink-0 flex-col items-center justify-center rounded-xl border text-[11px] font-semibold ${day === d ? "border-accent bg-accentsoft text-accent" : "border-line bg-panel text-ink2"}`}>
+              <span>{d}</span><span className="num text-[15px] font-bold">{dateOf(d).getDate()}</span><span className="num text-[9.5px] font-medium text-ink3">{(plan[d] ?? []).length} shops</span>
+            </button>
+          ))}
+        </div>
+        {customers.length > 0 && <>
+          <div className="mt-2 flex items-center justify-between text-xs text-ink2"><span><span className="num font-semibold text-ink">{visited}</span> of {customers.length} visits done</span></div>
+          <div className="mt-1.5"><Meter pct={customers.length ? (visited / customers.length) * 100 : 0} /></div>
+        </>}
+        {unplanned.length > 0 && <div className="mt-2 rounded-xl border border-[var(--warn-fg)] bg-[var(--warn-bg)] px-3 py-2 text-[12px] text-[var(--warn-fg)]">{unplanned.length} of your shops are not on any day: {unplanned.map((c) => c.name).join(", ")}. Tap Edit plan to place them.</div>}
       </div>
       <div className="space-y-2.5">
         {customers.map((c, i) => {
@@ -111,14 +133,55 @@ function RouteView({ onStart, onOpen }: { onStart: (c: string) => void; onOpen: 
                   <div className="num mt-1 text-xs text-ink2">Bal Rs. {fmt(c.balance)}</div>
                   {(c.feedback ?? []).some((f) => f.status === "open") && <div className="mt-1 text-[11.5px] font-semibold text-[var(--warn-fg)]">{(c.feedback ?? []).filter((f) => f.status === "open").length} open complaint · tap to read</div>}
                 </button>
-                {blocked ? <span className="chip chip-bad">Blocked</span> : <span className={`chip ${d ? "chip-ok" : "chip-mute"}`}>{d ? "Ordered" : "Pending"}</span>}
+                {blocked ? <span className="chip chip-bad">Blocked</span> : <span className={`chip ${d ? "chip-ok" : "chip-mute"}`}>{d ? "Ordered" : isToday ? "Pending" : "Planned"}</span>}
               </div>
               {blocked && <div className="mt-2 text-[11.5px] font-semibold text-[var(--bad-fg)]">{c.blockedReason}. Collect payment, then ask the office to unblock.</div>}
-              {!blocked && (isNext || !d) && <button className={`btn mt-3 h-11 w-full justify-center text-[14px] ${isNext ? "btn-primary" : ""}`} onClick={() => onStart(c.id)}>{d ? "Add another order" : "Start order →"}</button>}
+              {isToday && !blocked && (isNext || !d) && <button className={`btn mt-3 h-11 w-full justify-center text-[14px] ${isNext ? "btn-primary" : ""}`} onClick={() => onStart(c.id)}>{d ? "Add another order" : "Start order →"}</button>}
             </div>
           );
         })}
-        {customers.length === 0 && <div className="p-8 text-center text-ink3">No customers assigned</div>}
+        {customers.length === 0 && <div className="p-8 text-center text-ink3">No shops planned for {day}. Tap Edit plan to add some.</div>}
+      </div>
+      {edit && <PlanEditor mine={mine} plan={plan} startDay={day} onClose={() => setEdit(false)} onSet={(d, list) => setPlan(user.id, d, list)} />}
+    </div>
+  );
+}
+
+function PlanEditor({ mine, plan, startDay, onClose, onSet }: { mine: Customer[]; plan: Record<string, string[]>; startDay: string; onClose: () => void; onSet: (d: string, ids: string[]) => void }) {
+  const [day, setDay] = useState(startDay);
+  const ids = plan[day] ?? [];
+  const on = ids.map((id) => mine.find((c) => c.id === id)).filter((c): c is Customer => !!c);
+  const off = mine.filter((c) => !ids.includes(c.id));
+  const move = (i: number, dir: -1 | 1) => { const j = i + dir; if (j < 0 || j >= ids.length) return; const n = [...ids]; [n[i], n[j]] = [n[j], n[i]]; onSet(day, n); };
+  return (
+    <div className="fixed inset-0 z-[60] flex items-end bg-black/45" onClick={onClose}>
+      <div className="mx-auto flex max-h-[88dvh] w-full max-w-[430px] flex-col rounded-t-2xl bg-bg" onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Edit weekly plan">
+        <div className="flex items-center border-b border-line px-4 py-3"><div className="flex-1 text-[16px] font-bold">My weekly plan</div><button className="btn btn-primary h-9" onClick={onClose}>Done</button></div>
+        <div className="flex gap-1.5 overflow-x-auto px-4 py-3">
+          {WEEK.map((d) => <button key={d} onClick={() => setDay(d)} className={`h-9 shrink-0 rounded-full border px-3.5 text-[12.5px] font-semibold ${day === d ? "border-accent bg-accentsoft text-accent" : "border-line bg-panel text-ink2"}`}>{d} · {(plan[d] ?? []).length}</button>)}
+        </div>
+        <div className="min-h-0 flex-1 space-y-2 overflow-auto px-4 pb-4">
+          <div className="th">Visit order on {day}</div>
+          {on.length === 0 && <div className="py-3 text-center text-xs text-ink3">No shops on {day}. Add below.</div>}
+          {on.map((c, i) => (
+            <div key={c.id} className="panel flex items-center gap-2 p-2.5">
+              <span className="num grid h-6 w-6 place-items-center rounded-full bg-accentsoft text-[11px] font-bold text-accent">{i + 1}</span>
+              <div className="min-w-0 flex-1 truncate text-[13.5px] font-semibold">{c.name}</div>
+              <button className="p-1.5 text-ink2 disabled:opacity-30" disabled={i === 0} onClick={() => move(i, -1)} aria-label={`Move ${c.name} up`}>▲</button>
+              <button className="p-1.5 text-ink2 disabled:opacity-30" disabled={i === on.length - 1} onClick={() => move(i, 1)} aria-label={`Move ${c.name} down`}>▼</button>
+              <select className="field h-9 w-24 text-xs" aria-label={`Move ${c.name} to another day`} value="" onChange={(e) => { const to = e.target.value; if (!to) return; onSet(day, ids.filter((x) => x !== c.id)); onSet(to, [...(plan[to] ?? []).filter((x) => x !== c.id), c.id]); toast(`${c.name} moved to ${to}`); }}>
+                <option value="">Move to…</option>{WEEK.filter((d) => d !== day).map((d) => <option key={d}>{d}</option>)}
+              </select>
+              <button className="p-1.5 text-[var(--bad-fg)]" onClick={() => onSet(day, ids.filter((x) => x !== c.id))} aria-label={`Remove ${c.name} from ${day}`}>✕</button>
+            </div>
+          ))}
+          {off.length > 0 && <div className="th pt-2">Add to {day}</div>}
+          {off.map((c) => (
+            <button key={c.id} className="panel flex w-full items-center gap-2 p-2.5 text-left active:bg-accentsoft" onClick={() => onSet(day, [...ids, c.id])} aria-label={`Add ${c.name} to ${day}`}>
+              <span className="grid h-6 w-6 place-items-center rounded-full border border-line2 text-ink2">+</span><span className="flex-1 truncate text-[13.5px] font-semibold">{c.name}</span><span className="text-[11px] text-ink3">{c.area}</span>
+            </button>
+          ))}
+        </div>
       </div>
     </div>
   );
@@ -271,6 +334,7 @@ function NewOrderM({ customerId, onBack, onDone }: { customerId: string; onBack:
   const [browse, setBrowse] = useState(false);
   const [cat, setCat] = useState("all");
   const [bview, setBview] = useViewMode("m-browse", "tiles");
+  const [sheet, setSheet] = useState<Product | null>(null);
   const last = orders.find((o) => o.customerId === c.id && o.status !== "cancelled");
   const priced = applySchemes(schemes, lines, c.route);
   const t = totals(priced);
@@ -299,7 +363,7 @@ function NewOrderM({ customerId, onBack, onDone }: { customerId: string; onBack:
         <div className="relative">
           <input className="field h-11 text-[14px]" placeholder="Search name, code or barcode…" value={q} onChange={(e) => setQ(e.target.value)} />
           {hits.length > 0 && <div className="panel absolute z-10 mt-1 w-full p-1">{hits.map((p) => (
-            <button key={p.id} className="flex w-full items-center gap-2.5 rounded-lg px-2 py-2.5 text-left active:bg-accentsoft" onClick={() => add(p)}>
+            <button key={p.id} className="flex w-full items-center gap-2.5 rounded-lg px-2 py-2.5 text-left active:bg-accentsoft" onClick={() => { setSheet(p); setQ(""); }}>
               <Thumb p={p} size={30} /><span className="flex-1 font-medium">{p.name}</span><span className="chip chip-ok num">{Math.floor(available(p) / p.packSize)} ctn</span>
             </button>))}</div>}
         </div>
@@ -312,7 +376,7 @@ function NewOrderM({ customerId, onBack, onDone }: { customerId: string; onBack:
             <div key={i} className="panel p-3">
               <div className="flex items-center gap-3">
                 <Thumb p={p} size={40} />
-                <div className="min-w-0 flex-1"><div className="truncate text-[14px] font-semibold">{p.name}</div><div className="num text-xs text-ink3">Rs. {fmt(l.rate)} / {l.unit}</div>{p.batches.some((b) => b.clearance) && <div className="text-[11px] font-semibold text-[var(--info-fg)]">Short-expiry deal: sell this first</div>}{priced[i].scheme && <div className="text-[11px] font-semibold text-accent">{priced[i].scheme}</div>}</div>
+                <button className="min-w-0 flex-1 text-left" onClick={() => setSheet(p)} aria-label={`Edit ${p.name}`}><div className="truncate text-[14px] font-semibold">{p.name}</div><div className="num text-xs text-ink3">Rs. {fmt(l.rate)} / {l.unit}</div>{p.batches.some((b) => b.clearance) && <div className="text-[11px] font-semibold text-[var(--info-fg)]">Short-expiry deal: sell this first</div>}{priced[i].scheme && <div className="text-[11px] font-semibold text-accent">{priced[i].scheme}</div>}</button>
                 <div className="num text-[14px] font-bold">{fmt(lineNet(priced[i]))}</div>
               </div>
               <div className="mt-2.5 flex items-center gap-2">
@@ -341,12 +405,73 @@ function NewOrderM({ customerId, onBack, onDone }: { customerId: string; onBack:
         <div className="fixed inset-0 z-50 flex items-end bg-black/40" onClick={() => setBrowse(false)}>
           <div className="mx-auto flex h-[82dvh] w-full max-w-[430px] flex-col rounded-t-2xl bg-bg" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center gap-2 border-b border-line bg-panel px-4 py-3 rounded-t-2xl"><div className="flex-1 text-[16px] font-bold">Catalog</div><ViewSwitch mode={bview} onChange={setBview} /><button className="btn h-8" onClick={() => setBrowse(false)}>Done</button></div>
-            <div className="space-y-3 overflow-auto p-4"><CatFilter products={products} cat={cat} setCat={setCat} /><CatalogGrid products={products} cat={cat} mode={bview} onPick={(p) => { add(p); toast(`${p.name} added`); }} /></div>
+            <div className="space-y-3 overflow-auto p-4"><CatFilter products={products} cat={cat} setCat={setCat} /><CatalogGrid products={products} cat={cat} mode={bview} onPick={(p) => setSheet(p)} /></div>
           </div>
         </div>
       )}
+      {sheet && (
+        <ProductSheet p={sheet} c={c} lists={lists} schemes={schemes} existing={lines.find((l) => l.productId === sheet.id)}
+          onClose={() => setSheet(null)}
+          onSave={(line, next) => {
+            setLines((ls) => ls.some((l) => l.productId === line.productId) ? ls.map((l) => (l.productId === line.productId ? line : l)) : [...ls, line]);
+            toast(`${sheet.name} added`); setSheet(null); if (!next) setBrowse(false);
+          }} />
+      )}
       <Toaster />
     </>
+  );
+}
+
+function ProductSheet({ p, c, lists, schemes, existing, onClose, onSave }: { p: Product; c: Customer; lists: PriceList[]; schemes: Scheme[]; existing?: Line; onClose: () => void; onSave: (l: Line, next: boolean) => void }) {
+  const [unit, setUnit] = useState<Unit>(existing?.unit ?? "ctn");
+  const [qty, setQty] = useState<number>(existing?.qty ?? 1);
+  const [disc, setDisc] = useState<string>(existing?.manualDisc ? String(existing.discPct) : "");
+  const avCtn = Math.floor(available(p) / p.packSize);
+  const avUnit = unit === "ctn" ? avCtn : available(p);
+  const rate = unitRate(p, unit, c, lists);
+  const manual = disc !== "" && !Number.isNaN(+disc);
+  const base: Line = { productId: p.id, unit, qty: Math.max(0, qty), rate, discPct: manual ? Math.max(0, +disc) : 0, manualDisc: manual || undefined };
+  const priced = applySchemes(schemes, [base], c.route);
+  const main = priced[0];
+  const free = priced.filter((l) => l.isFree);
+  const limit = c.maxDiscount ?? 5;
+  const err = qty <= 0 ? "Enter a quantity" : manual && (+disc < 0 || +disc > 20) ? "Discount must be between 0 and 20%" : "";
+  const out = avUnit <= 0;
+  return (
+    <div className="fixed inset-0 z-[60] flex items-end bg-black/45" onClick={onClose}>
+      <div className="mx-auto w-full max-w-[430px] rounded-t-2xl bg-bg p-4 pb-[max(16px,env(safe-area-inset-bottom))]" onClick={(e) => e.stopPropagation()} role="dialog" aria-label={p.name}>
+        <div className="flex items-start gap-3">
+          <Thumb p={p} size={52} />
+          <div className="min-w-0 flex-1"><div className="text-[16px] font-bold leading-tight">{p.name}</div><div className="num text-xs text-ink3">{p.code} · {p.packSize} per carton</div>
+            <div className="mt-1.5 flex flex-wrap gap-1.5"><span className={`chip num ${out ? "chip-bad" : qty > avUnit ? "chip-warn" : "chip-ok"}`}>{out ? "Out of stock" : `Available ${avUnit} ${unit}`}</span>{p.batches.some((b) => b.clearance) && <span className="chip chip-info">Short-expiry deal</span>}</div></div>
+          <button className="p-1 text-ink3" onClick={onClose} aria-label="Close">✕</button>
+        </div>
+        <div className="mt-4 grid grid-cols-2 gap-3">
+          <div><div className="th mb-1">Unit</div><div className="flex rounded-xl border border-line2 p-0.5 text-sm font-semibold">{(["ctn", "pcs"] as Unit[]).map((u) => <button key={u} onClick={() => setUnit(u)} className={`h-10 flex-1 rounded-lg uppercase ${unit === u ? "bg-accent text-accentink" : "text-ink2"}`}>{u}</button>)}</div></div>
+          <div><div className="th mb-1">Price per {unit}</div><div className="num flex h-[46px] items-center text-[18px] font-bold">Rs. {fmt(rate)}</div></div>
+        </div>
+        <div className="mt-3"><div className="th mb-1">Quantity</div>
+          <div className="flex items-center gap-2">
+            <button className="grid h-12 w-12 place-items-center rounded-xl border border-line2 active:bg-panel2" onClick={() => setQty(Math.max(0, qty - 1))} aria-label="Less"><Minus size={20} /></button>
+            <input className="num h-12 flex-1 rounded-xl border border-line2 bg-panel text-center text-[22px] font-bold outline-none" type="number" inputMode="numeric" autoFocus onFocus={(e) => e.target.select()} aria-label="Quantity" value={qty || ""} onChange={(e) => setQty(Math.max(0, +e.target.value))} />
+            <button className="grid h-12 w-12 place-items-center rounded-xl border border-line2 active:bg-panel2" onClick={() => setQty(qty + 1)} aria-label="More"><Plus size={20} /></button>
+          </div>
+          {qty > avUnit && !out && <div className="mt-1 text-[11.5px] font-semibold text-[var(--warn-fg)]">More than the {avUnit} {unit} in stock. The office will approve only what is available.</div>}
+        </div>
+        <div className="mt-3"><div className="th mb-1">Discount % <span className="font-normal normal-case text-ink3">(leave empty for the scheme or none)</span></div>
+          <input className="field num h-11 text-[16px]" type="number" inputMode="decimal" aria-label="Discount percent" placeholder={main.scheme ? `Scheme: ${main.discPct}%` : "0"} value={disc} onChange={(e) => setDisc(e.target.value)} />
+          {manual && +disc > limit && +disc <= 20 && <div className="mt-1 text-[11.5px] font-semibold text-[var(--warn-fg)]">Above {limit}% needs the owner's approval</div>}
+          {!manual && main.scheme && <div className="mt-1 text-[11.5px] font-semibold text-accent">{main.scheme}</div>}
+          {free.map((f, i) => <div key={i} className="mt-1 text-[11.5px] font-semibold text-accent">+ {f.qty} {f.unit} free</div>)}
+        </div>
+        {err && <div className="mt-2 text-xs font-semibold text-[var(--bad-fg)]">{err}</div>}
+        <div className="mt-4 flex items-end justify-between"><span className="text-xs text-ink2">Line total incl. tax</span><span className="num text-[22px] font-bold text-accent">Rs. {fmt(lineNet(main) * 1.18)}</span></div>
+        <div className="mt-3 flex gap-2">
+          <button className="btn h-12 flex-1 justify-center" disabled={!!err || out} onClick={() => onSave({ ...main, qty: Math.max(1, qty) }, true)}>Add &amp; next</button>
+          <button className="btn btn-primary h-12 flex-[1.3] justify-center text-[15px]" disabled={!!err || out} onClick={() => onSave({ ...main, qty: Math.max(1, qty) }, false)}>{existing ? "Update line" : "Add to order"}</button>
+        </div>
+      </div>
+    </div>
   );
 }
 

@@ -148,6 +148,8 @@ interface State {
   // money
   collect: (customerId: string, amount: number, by: string, orderId?: string, mode?: Payment["mode"], cheque?: { no: string; bank: string; date: string }) => void;
   chequeAction: (ids: string[], action: "deposit" | "clear" | "bounce", by: string, note?: string) => string | undefined;
+  setRoutePlan: (userId: string, day: string, customerIds: string[]) => void;
+  moveCustomer: (customerId: string, toBookerId: string, by: string) => void;
   addFeedback: (customerId: string, f: { kind: Feedback["kind"]; text: string; orderId?: string }, by: string) => void;
   resolveFeedback: (customerId: string, id: string, reply: string, by: string) => void;
   confirmLoaded: (tripId: string, by: string) => void;
@@ -597,6 +599,26 @@ export const useStore = create<State>()(
           activity: log(s, `${by} marked ${sel.length} cheque${sel.length > 1 ? "s" : ""} ${next}${slipNo ? ` (slip ${slipNo})` : ""}: ${names}${action === "bounce" ? ". Amount put back on the customer's account" : ""}`),
         });
         return slipNo;
+      },
+
+      setRoutePlan: (userId, day, customerIds) => {
+        const s = get();
+        set({ users: s.users.map((u) => (u.id === userId ? { ...u, routePlan: { ...(u.routePlan ?? {}), [day]: customerIds } } : u)) });
+      },
+
+      moveCustomer: (customerId, toBookerId, by) => {
+        const s = get();
+        const c = s.customers.find((x) => x.id === customerId);
+        const to = s.users.find((u) => u.id === toBookerId);
+        if (!c || !to || c.bookerId === toBookerId) return;
+        const from = s.users.find((u) => u.id === c.bookerId);
+        set({
+          customers: s.customers.map((x) => (x.id === customerId ? { ...x, bookerId: toBookerId } : x)),
+          // the shop leaves the old booker's weekly plan, and the new booker gets it to place on a day
+          users: s.users.map((u) => (u.id === c.bookerId ? { ...u, routePlan: Object.fromEntries(Object.entries(u.routePlan ?? {}).map(([d, ids]) => [d, ids.filter((i) => i !== customerId)])) } : u)),
+          changeLog: aud(s, "customer", `${c.name} moved from ${from?.name ?? "—"} to ${to.name}`),
+          activity: log(s, `${by} moved ${c.name} from ${from?.name ?? "—"} to ${to.name}`),
+        });
       },
 
       addFeedback: (customerId, f, by) => {
@@ -1206,8 +1228,8 @@ export const useStore = create<State>()(
       setBookerTarget: (id, target) => set((s) => ({ users: s.users.map((u) => (u.id === id ? { ...u, target } : u)) })),
     }),
     {
-      name: "zarie-dms-v15",
-      version: 15,
+      name: "zarie-dms-v16",
+      version: 16,
       // The signed-in user belongs to this tab only; the business data is shared by every tab.
       partialize: (s) => Object.fromEntries(Object.entries(s).filter(([k]) => k !== "userId")) as unknown as State,
     }
@@ -1260,6 +1282,6 @@ export type { Role };
 // Keep open tabs in step: when another tab changes the data, pick it up straight away.
 if (typeof window !== "undefined") {
   window.addEventListener("storage", (e) => {
-    if (e.key === "zarie-dms-v15") useStore.persist.rehydrate();
+    if (e.key === "zarie-dms-v16") useStore.persist.rehydrate();
   });
 }
