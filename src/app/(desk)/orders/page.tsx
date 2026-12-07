@@ -10,7 +10,7 @@ import { Avatar, Empty, Kbd, Spark, StatusChip, toast } from "@/components/ui";
 import OrderDetail from "@/components/OrderDetail";
 import NewOrder from "@/components/NewOrder";
 
-type Tab = "all" | "approval" | "owner" | "backorder" | "invoice" | "delivery" | "overdue";
+type Tab = "all" | "approval" | "owner" | "backorder" | "fix" | "invoice" | "delivery" | "overdue";
 
 function Orders() {
   const params = useSearchParams();
@@ -23,6 +23,7 @@ function Orders() {
   const approvals = useStore((s) => s.approvals);
   const approveRequest = useStore((s) => s.approveRequest);
   const invoice = useStore((s) => s.invoiceOrder);
+  const reissue = useStore((s) => s.reissueInvoice);
     const user = useUser();
   const by = user?.initials ?? "—";
 
@@ -50,6 +51,7 @@ function Orders() {
       if (tab === "approval" && !(o.status === "booked" || (o.status === "hold" && !o.needsOwner))) return false;
       if (tab === "owner" && !(o.status === "hold" && o.needsOwner)) return false;
       if (tab === "backorder" && !(o.backorderOf && (o.status === "booked" || o.status === "hold"))) return false;
+      if (tab === "fix" && !o.invoiceFix) return false;
       if (tab === "invoice" && !(o.status === "picked" && o.packed)) return false;
       if (tab === "delivery" && o.status !== "invoiced") return false;
       if (tab === "overdue" && !(c.type === "credit" && c.oldestDue > c.creditDays)) return false;
@@ -74,10 +76,12 @@ function Orders() {
       return req ? { label: "Approve as owner", run: () => { approveRequest(req.id, by); toast(`${o.folio} approved by owner`); } } : undefined;
     }
     if (o.status === "hold" && o.needsOwner) return undefined;
+    if (o.invoiceFix)
+      return { label: "Re-issue corrected invoice", run: () => { const r = reissue(o.id, by); toast(r.ok ? `Invoice corrected for ${o.folio}. The delivery boy can leave` : r.reason ?? "Could not correct the invoice"); } };
     if (o.status === "booked" || o.status === "hold")
       return { label: "Approve order", run: () => {
         const r = approve(o.id, by);
-        toast(r.ok ? `${o.folio} approved. Stock reserved, sent to warehouse` : `Needs owner approval: ${r.reasons?.[0]}`);
+        toast(r.ok ? `${o.folio} approved. Invoice issued, sent to the warehouse` : `Needs owner approval: ${r.reasons?.[0]}`);
       } };
     if (o.status === "picked" && o.packed)
       return { label: "Create invoice", run: () => { invoice(o.id, by); toast(`Invoice issued for ${o.folio}`); } };
@@ -109,11 +113,12 @@ function Orders() {
     { k: "approval", l: "Needs approval", n: enriched.filter((e) => e.o.status === "booked" || (e.o.status === "hold" && !e.o.needsOwner)).length },
     { k: "owner", l: "Waiting for owner", n: enriched.filter((e) => e.o.status === "hold" && e.o.needsOwner).length },
     { k: "backorder", l: "Backorders", n: enriched.filter((e) => e.o.backorderOf && (e.o.status === "booked" || e.o.status === "hold")).length },
+    { k: "fix", l: "Fix invoice", n: enriched.filter((e) => e.o.invoiceFix).length },
     { k: "invoice", l: "Ready to invoice", n: counts.ready },
     { k: "delivery", l: "Out for delivery" },
     { k: "overdue", l: "Overdue customers" },
   ];
-  const tabs = CORE ? allTabs.filter((t) => ["all", "approval", "invoice", "delivery"].includes(t.k)) : allTabs;
+  const tabs = CORE ? allTabs.filter((t) => ["all", "approval", "fix", "delivery"].includes(t.k)) : allTabs;
 
   return (
     <div className="flex h-full flex-col gap-3">

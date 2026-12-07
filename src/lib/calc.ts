@@ -126,8 +126,8 @@ export function velocity(p: Product) {
 export const coverDays = (p: Product) => available(p) / velocity(p);
 
 /* ---------- receivables ---------- */
-export const invoiceDate = (o: Order) => o.trail.find((t) => t.status === "invoiced")?.at ?? o.createdAt;
-export const invoiced = (o: Order) => ["invoiced", "delivered", "paid"].includes(o.status);
+export const invoiceDate = (o: Order) => o.invoicedAt ?? o.trail.find((t) => t.status === "invoiced")?.at ?? o.createdAt;
+export const invoiced = (o: Order) => ["invoiced", "delivered", "paid"].includes(o.status) || (!!o.invoicedAt && !!o.invoiceNo);
 
 export function unpaidOrders(orders: Order[], customerId: string) {
   return orders

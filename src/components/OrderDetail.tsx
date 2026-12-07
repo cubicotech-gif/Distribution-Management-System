@@ -143,6 +143,26 @@ export function ReturnModal({ o, onClose }: { o: Order; onClose: () => void }) {
   );
 }
 
+function StockCheck({ o }: { o: Order }) {
+  const products = useStore((s) => s.products);
+  const rows = o.lines.filter((l) => !l.isFree).map((l) => {
+    const p = products.find((x) => x.id === l.productId)!;
+    const per = l.unit === "ctn" ? p.packSize : 1;
+    const av = Math.floor(available(p) / per);
+    return { p, l, av, ok: av >= l.qty };
+  });
+  const bad = rows.filter((r) => !r.ok);
+  return (
+    <div className="mt-3 rounded-xl border border-line bg-panel2 px-3 py-2.5 text-[12px]">
+      <div className="flex items-center justify-between"><span className="font-bold">Stock check · is it in the warehouse?</span>{bad.length === 0 ? <span className="chip chip-ok">All lines in stock</span> : <span className="chip chip-warn">{bad.length} line{bad.length > 1 ? "s" : ""} short</span>}</div>
+      <div className="mt-1.5 grid grid-cols-[1fr_auto_auto_auto] gap-x-4 gap-y-1">
+        <span className="th">Product</span><span className="th text-right">Ordered</span><span className="th text-right">Available</span><span className="th" />
+        {rows.map(({ p, l, av, ok }, i) => (<div key={i} className="contents"><span className="truncate">{p.name}</span><span className="num text-right font-semibold">{l.qty} {l.unit}</span><span className={`num text-right font-semibold ${ok ? "" : "text-[var(--bad-fg)]"}`}>{av} {l.unit}</span><span>{ok ? "✓" : "short"}</span></div>))}
+      </div>
+    </div>
+  );
+}
+
 function CustomerSnapshot({ c, orderId }: { c: Customer; orderId: string }) {
   const orders = useStore((s) => s.orders);
   const payments = useStore((s) => s.payments);
@@ -244,6 +264,9 @@ export default function OrderDetail({ o, primary }: { o: Order; primary?: { labe
         {o.pickHold && o.status === "approved" && <div className="mt-3 rounded-xl border border-[var(--bad-fg)] bg-[var(--bad-bg)] px-3 py-2 text-[12px] text-[var(--bad-fg)]"><b>Pick on hold.</b> The warehouse cannot pick this order. {o.pickHold}</div>}
         {o.backorderOf && <div className="mt-3 flex flex-wrap items-center gap-2 rounded-xl border border-line bg-panel2 px-3 py-2 text-[12px] text-ink2"><span className="chip chip-info">Backorder of {o.backorderOf}</span>{o.status === "booked" && (chk.short.length === 0 ? <span className="chip chip-ok">Stock is available now. You can approve it.</span> : <span className="chip chip-warn">Waiting for stock</span>)}</div>}
         {c.termsNote && <div className="mt-3 rounded-xl border border-line bg-panel2 px-3 py-2 text-[12px] text-ink2"><b>Special terms for this customer:</b> {c.termsNote}{c.maxDiscount !== undefined && <> · discount limit {c.maxDiscount}%</>}</div>}
+        {o.invoiceFix && <div className="mt-3 rounded-xl border border-[var(--warn-fg)] bg-[var(--warn-bg)] px-3 py-2 text-[12px] text-[var(--warn-fg)]"><b>The warehouse supplied less than invoiced.</b> {o.invoiceFix.reason}. The lines below show what was actually loaded. Re-issue the invoice so the customer is billed correctly. The delivery boy cannot leave until you do.</div>}
+        {o.refused && <div className="mt-3 rounded-xl border border-[var(--bad-fg)] bg-[var(--bad-bg)] px-3 py-2 text-[12px] text-[var(--bad-fg)]"><b>The warehouse refused this order.</b> {o.refused.reason}. The invoice was withdrawn. Edit the order or approve what is available, then send it back.</div>}
+        {editable && <StockCheck o={o} />}
         {editable && <CustomerSnapshot c={c} orderId={o.id} />}
         {o.cancelPending && <div className="mt-3 rounded-xl border border-[var(--warn-fg)] bg-[var(--warn-bg)] px-3 py-2 text-[12px] text-[var(--warn-fg)]"><b>Invoice cancellation is waiting for the owner.</b></div>}
         {o.needsOwner && (

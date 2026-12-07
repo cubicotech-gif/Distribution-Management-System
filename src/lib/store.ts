@@ -6,6 +6,7 @@ import { accepted, good, receivedSoFar } from "./grn";
 import { DOCK, HOLD, binUsed } from "./locations";
 import { ADJ_CODES } from "./types";
 import { lineDelta } from "./counts";
+import { CORE } from "./flow";
 import { applySchemes, available, isExpired, orderDue, sellable, orderTotal, pcsOf, totals, unpaidOrders } from "./calc";
 import type {
   Activity, Allocation, Approval, Customer, Feedback, Line, Order, OrderStatus, Payment, Product, PurchaseOrder,
@@ -152,6 +153,10 @@ interface State {
   moveCustomer: (customerId: string, toBookerId: string, by: string) => void;
   addFeedback: (customerId: string, f: { kind: Feedback["kind"]; text: string; orderId?: string }, by: string) => void;
   resolveFeedback: (customerId: string, id: string, reply: string, by: string) => void;
+  confirmAndLoad: (entries: { id: string; picked: Record<number, number>; reasons: Record<number, string> }[], vehicle: string, driverId: string, by: string) => { tripId: string; orderIds: string[] } | undefined;
+  refuseOrder: (id: string, reason: string, by: string) => void;
+  reissueInvoice: (id: string, by: string) => { ok: boolean; reason?: string };
+  departTrip: (tripId: string, by: string) => { ok: boolean; reason?: string };
   confirmLoaded: (tripId: string, by: string) => void;
   setPromise: (customerId: string, date: string, amount: number, by: string) => void;
   addFollowUp: (customerId: string, text: string, by: string) => void;
@@ -310,10 +315,15 @@ export const useStore = create<State>()(
           const av = available(p);
           p.reserved += Math.min(pcsOf(l, p), Math.max(0, av));
         }
+        // Core flow: the invoice is issued the moment the order is approved. The warehouse confirms against the shelves afterwards.
+        const invNo = `INV-${3000 + Number(o.folio.slice(3)) - 1000}`;
+        const invNoFull = o.voided?.length ? `${invNo}-R${o.voided.length}` : invNo;
+        const invTotal = totals(o.lines).total;
         set({
           products,
-          orders: s.orders.map((x) => (x.id === id ? { ...x, status: "approved", needsOwner: undefined, trail: stamp(x, "approved", by) } : x)),
-          activity: log(s, `${o.folio} approved by ${by}. Stock reserved`),
+          orders: s.orders.map((x) => (x.id === id ? { ...x, status: "approved", needsOwner: undefined, refused: undefined, trail: stamp(x, "approved", by), ...(CORE ? { invoiceNo: invNoFull, invoicedAt: Date.now(), invoicedTotal: invTotal } : {}) } : x)),
+          customers: CORE ? s.customers.map((x) => (x.id === o.customerId && x.type === "credit" ? { ...x, balance: x.balance + invTotal } : x)) : s.customers,
+          activity: log(s, `${o.folio} approved by ${by}. Stock reserved${CORE ? `, invoice ${invNoFull} issued` : ""}`),
         });
         return { ok: true };
       },
@@ -619,6 +629,84 @@ export const useStore = create<State>()(
           changeLog: aud(s, "customer", `${c.name} moved from ${from?.name ?? "—"} to ${to.name}`),
           activity: log(s, `${by} moved ${c.name} from ${from?.name ?? "—"} to ${to.name}`),
         });
+      },
+
+      confirmAndLoad: (entries, vehicle, driverId, by) => {
+        if (!entries.length) return undefined;
+        const before = get().orders;
+        const shortIds = new Set<string>();
+        for (const e of entries) {
+          const o = before.find((x) => x.id === e.id);
+          if (!o) continue;
+          if (o.lines.some((l, i) => (e.picked[i] ?? l.qty) < l.qty)) shortIds.add(e.id);
+          get().pickOrder(e.id, e.picked, e.reasons, by, { scan: 0, manual: o.lines.length });
+        }
+        const ids = entries.map((e) => e.id);
+        for (const id of ids) {
+          const o = get().orders.find((x) => x.id === id);
+          if (!o) continue;
+          const ctn = Math.max(1, Math.round(o.lines.reduce((a, l) => { const p = get().products.find((x) => x.id === l.productId); return a + (p ? (l.unit === "ctn" ? l.qty : l.qty / p.packSize) : 0); }, 0)));
+          get().packOrder(id, ctn, "", by);
+        }
+        get().createTrip(ids, vehicle, driverId, driverId, by);
+        const st = get();
+        const tripId = st.orders.find((o) => o.id === ids[0])?.tripId;
+        set({
+          orders: st.orders.map((o) => {
+            if (!ids.includes(o.id)) return o;
+            if (shortIds.has(o.id)) {
+              const reason = Object.values(entries.find((e) => e.id === o.id)?.reasons ?? {}).filter(Boolean).join(", ") || "Warehouse supplied less than invoiced";
+              return { ...o, invoiceFix: { at: Date.now(), by, reason } };
+            }
+            return { ...o, status: "invoiced" as const, trail: stamp(o, "invoiced", by) };
+          }),
+          activity: log(st, `${by} confirmed ${ids.length} order${ids.length > 1 ? "s" : ""} against the shelves. Challans and the load sheet were created together${shortIds.size ? `. ${shortIds.size} need an invoice correction` : ""}`),
+        });
+        return tripId ? { tripId, orderIds: ids } : undefined;
+      },
+
+      refuseOrder: (id, reason, by) => {
+        const s = get();
+        const o = s.orders.find((x) => x.id === id);
+        if (!o || o.status !== "approved") return;
+        const products = cloneP(s.products);
+        for (const l of o.lines) { const p = products.find((x) => x.id === l.productId); if (p) p.reserved = Math.max(0, p.reserved - pcsOf(l, p)); }
+        const total = o.invoicedTotal ?? 0;
+        set({
+          products,
+          customers: s.customers.map((x) => (x.id === o.customerId && x.type === "credit" && total ? { ...x, balance: Math.max(0, x.balance - total) } : x)),
+          orders: s.orders.map((x) => (x.id === id ? { ...x, status: "hold", invoiceNo: undefined, invoicedAt: undefined, invoicedTotal: undefined, refused: { at: Date.now(), by, reason }, voided: o.invoiceNo ? [...(x.voided ?? []), { invoiceNo: o.invoiceNo, at: Date.now(), by, reason: `Warehouse refused: ${reason}` }] : x.voided, trail: stamp(x, "hold", by) } : x)),
+          activity: log(s, `${by} refused ${o.folio} at the warehouse: ${reason}. Invoice withdrawn, back to the office`),
+        });
+      },
+
+      reissueInvoice: (id, by) => {
+        const s = get();
+        const o = s.orders.find((x) => x.id === id);
+        if (!o || !o.invoiceFix) return { ok: false, reason: "This invoice does not need a correction" };
+        const newTotal = totals(o.lines).total;
+        const delta = newTotal - (o.invoicedTotal ?? newTotal);
+        const prev = o.invoiceNo ?? "";
+        const base = prev.replace(/-R\d+$/, "");
+        const n = (o.voided?.length ?? 0) + 1;
+        const invNo = `${base}-R${n}`;
+        set({
+          customers: s.customers.map((x) => (x.id === o.customerId && x.type === "credit" ? { ...x, balance: Math.max(0, x.balance + delta) } : x)),
+          orders: s.orders.map((x) => (x.id === id ? { ...x, invoiceNo: invNo, invoicedTotal: newTotal, invoicedAt: Date.now(), invoiceFix: undefined, status: "invoiced", voided: [...(x.voided ?? []), { invoiceNo: prev, at: Date.now(), by, reason: o.invoiceFix!.reason }], trail: stamp(x, "invoiced", by) } : x)),
+          activity: log(s, `${by} corrected ${prev} to ${invNo} (Rs. ${Math.round(Math.abs(delta)).toLocaleString()} ${delta < 0 ? "less" : "more"}) after the warehouse supplied less`),
+        });
+        return { ok: true };
+      },
+
+      departTrip: (tripId, by) => {
+        const s = get();
+        const t = s.trips.find((x) => x.id === tripId);
+        if (!t) return { ok: false, reason: "Trip not found" };
+        const waiting = t.orderIds.map((id) => s.orders.find((o) => o.id === id)).filter((o) => o?.invoiceFix);
+        if (waiting.length) return { ok: false, reason: `The office is still correcting the invoice for ${waiting.map((o) => s.customers.find((c) => c.id === o!.customerId)?.name).join(", ")}` };
+        get().confirmLoaded(tripId, by);
+        get().dispatchTrip(tripId, by);
+        return { ok: true };
       },
 
       addFeedback: (customerId, f, by) => {

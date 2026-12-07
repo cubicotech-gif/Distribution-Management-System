@@ -7,9 +7,9 @@ export const CORE = process.env.NEXT_PUBLIC_FULL_DEMO !== "1";
 export const CORE_NAV: Record<string, string[]> = {
   admin: ["/dashboard", "/approvals", "/orders"],
   sales: ["/orders", "/invoices", "/customers"],
-  warehouse: ["/pick", "/pack", "/dispatch", "/stock"],
+  warehouse: ["/confirm", "/stock"],
 };
 export const inCore = (role: string, href: string) => !CORE || !CORE_NAV[role] || CORE_NAV[role].includes(href);
 /** Logins shown on the sign-in screen in core mode. */
 export const CORE_USERS = new Set(["u-admin", "u-sales", "u-wh", "u-b1", "u-d1"]);
-export const CORE_HOME: Record<string, string> = { admin: "/dashboard", sales: "/orders", warehouse: "/pick", booker: "/m", delivery: "/m", recovery: "/m", purchasing: "/dashboard" };
+export const CORE_HOME: Record<string, string> = { admin: "/dashboard", sales: "/orders", warehouse: "/confirm", booker: "/m", delivery: "/m", recovery: "/m", purchasing: "/dashboard" };

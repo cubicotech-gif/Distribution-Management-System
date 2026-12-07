@@ -476,7 +476,7 @@ function ProductSheet({ p, c, lists, schemes, existing, onClose, onSave }: { p: 
 }
 
 const STAGES: { st: OrderStatus[]; l: string }[] = [
-  { st: ["booked", "hold"], l: "Booked" }, { st: ["approved"], l: "Approved" }, { st: ["picked"], l: "Packed" }, { st: ["invoiced"], l: "On the road" }, { st: ["delivered", "paid"], l: "Delivered" },
+  { st: ["booked", "hold"], l: "Booked" }, { st: ["approved"], l: "Approved" }, { st: ["picked"], l: "Warehouse" }, { st: ["invoiced"], l: "On the road" }, { st: ["delivered", "paid"], l: "Delivered" },
 ];
 
 function OrdersView() {
@@ -485,6 +485,7 @@ function OrdersView() {
   const customers = useStore((s) => s.customers);
   const users = useStore((s) => s.users);
   const products = useStore((s) => s.products);
+  const trips = useStore((s) => s.trips);
   const [open, setOpen] = useState<string | null>(null);
   const [f, setF] = useState<"active" | "done" | "all">("active");
   const isBooker = user.role === "booker";
@@ -493,11 +494,12 @@ function OrdersView() {
   const list = isBooker ? mine.filter((o) => (f === "all" ? true : f === "done" ? isDone(o) : !isDone(o))) : mine;
   const nActive = mine.filter((o) => !isDone(o)).length;
   const why = (o: Order) => {
+    if (o.refused) return `Warehouse could not supply it: ${o.refused.reason}. The office will sort it out`;
     if (o.status === "hold") return o.needsOwner ? "Waiting for the owner to approve credit or discount" : "On hold with the back office. They will call you";
     if (o.status === "booked") return "Waiting for the back office to check the customer";
-    if (o.status === "approved") return o.pickHold ? "Warehouse is holding it. Back office is checking the customer" : "Warehouse is picking and packing";
-    if (o.status === "picked") return o.packed === false ? "Warehouse is packing" : "Packed. Back office will invoice it";
-    if (o.status === "invoiced") return "Invoiced. Truck is loading or on the road";
+    if (o.status === "approved") return o.pickHold ? "Warehouse is holding it. Back office is checking the customer" : o.invoiceNo ? `Approved and invoiced (${o.invoiceNo}). Warehouse is checking the shelves` : "Warehouse is picking and packing";
+    if (o.status === "picked") return o.invoiceFix ? "Warehouse supplied less. The office is correcting the invoice" : o.packed === false ? "Warehouse is packing" : "Packed. Back office will invoice it";
+    if (o.status === "invoiced") return o.tripId && trips.find((t) => t.id === o.tripId)?.status === "out" ? "On the road to the customer" : "Confirmed by the warehouse. Truck is being loaded";
     if (o.status === "delivered") return "Delivered. Payment due";
     if (o.status === "paid") return "Delivered and paid";
     return "Cancelled";
@@ -586,7 +588,7 @@ function TripView() {
   const todo = stops.filter((o) => o.status === "invoiced");
   const done = stops.filter((o) => o.status !== "invoiced");
   const waiting = myTrips.filter((t) => t.status === "loading");
-  const confirmLoaded = useStore((s) => s.confirmLoaded);
+  const depart = useStore((s) => s.departTrip);
   const unassigned = orders.filter((o) => o.status === "invoiced" && !trips.some((t) => t.orderIds.includes(o.id)));
   const [invFor, setInvFor] = useState<string | null>(null);
   const rOrder = orders.find((o) => o.id === ret);
@@ -597,11 +599,11 @@ function TripView() {
         const os = t.orderIds.map((id) => orders.find((o) => o.id === id)!).filter(Boolean);
         return (
           <div key={t.id} className="panel p-3.5">
-            <div className="flex items-center justify-between"><div><div className="th">Collect from the warehouse</div><div className="num font-bold">{t.folio} · {t.vehicle}</div></div>{t.loadedAt ? <span className="chip chip-ok">Loaded ✓</span> : <span className="chip chip-warn">Being loaded</span>}</div>
-            <div className="mt-2 divide-y divide-line text-[13px]">{[...os].reverse().map((o) => <div key={o.id} className="flex justify-between py-1.5"><span className="truncate">{customers.find((x) => x.id === o.customerId)?.name}<span className="num ml-2 text-[11px] text-ink3">{o.invoiceNo}</span></span><span className="num text-ink2">{o.cartons ?? "—"} ctn</span></div>)}</div>
+            <div className="flex items-center justify-between"><div><div className="th">Loading at the warehouse</div><div className="num font-bold">{t.folio} · {t.vehicle}</div></div><span className="chip chip-warn">Being loaded</span></div>
+            <div className="mt-2 divide-y divide-line text-[13px]">{[...os].reverse().map((o) => <div key={o.id} className="flex justify-between py-1.5"><span className="truncate">{customers.find((x) => x.id === o.customerId)?.name}<span className="num ml-2 text-[11px] text-ink3">{o.invoiceNo}</span></span><span className="num text-ink2">{o.cartons ?? "—"} ctn · {o.invoiceNo}</span></div>)}</div>
             <div className="mt-1 text-[11px] text-ink3">Listed in loading order. The last customer is loaded first, the first customer is loaded last.</div>
-            {!t.loadedAt && <button className="btn btn-primary mt-3 h-12 w-full justify-center text-[15px]" onClick={() => { confirmLoaded(t.id, user.initials); toast("Marked as loaded. Waiting for the warehouse to release the truck"); }}>Goods are on my truck ✓</button>}
-            {t.loadedAt && <div className="mt-2 text-xs text-ink2">You will see the stops here when the warehouse releases the truck.</div>}
+            {os.some((o) => o.invoiceFix) && <div className="mt-3 rounded-xl bg-[var(--warn-bg)] px-3 py-2 text-[12px] font-semibold text-[var(--warn-fg)]">The warehouse supplied less for {os.filter((o) => o.invoiceFix).map((o) => customers.find((x) => x.id === o.customerId)?.name).join(", ")}. Wait for the office to correct the invoice, then you can leave.</div>}
+            <button className="btn btn-primary mt-3 h-12 w-full justify-center text-[15px]" disabled={os.some((o) => o.invoiceFix)} onClick={() => { const r = depart(t.id, user.initials); toast(r.ok ? "Loaded. Trip started, drive safe" : r.reason ?? "Cannot leave yet"); }}>Goods are on my truck. Leave warehouse ✓</button>
           </div>
         );
       })}

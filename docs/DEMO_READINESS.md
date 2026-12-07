@@ -180,3 +180,12 @@ The demo opens in core mode: one booker (Muhammad Sabir), three customers on the
 - ✅ Delivery boy: stops, invoice on screen, delivered, signature and cash collection (no separate KE login)
 - ✅ Browser test: /tmp core flow run, 29 checks from login to the booker seeing the delivered orders
 - To bring the full distributor back: build with `NEXT_PUBLIC_FULL_DEMO=1` (all earlier suites still pass in that mode)
+
+## I. New order flow (NF1 + NF2, core mode)
+
+- Booker: tapping a product opens a sheet (quantity, unit, discount, availability) instead of silently adding a carton; route is a weekly plan the booker edits himself.
+- Back Office approves after seeing the customer record and stock; the invoice is issued at approval.
+- Warehouse manager uses one page (/confirm): checks the shelf, enters what was found (reason needed when short), and one click creates the challans and the load sheet for printing. No loader login; the loader works from the paper.
+- Delivery boy sees the loading card, taps "Goods are on my truck. Leave warehouse". If the warehouse supplied less, the button stays disabled until Back Office re-issues the corrected invoice (Fix invoice tab, suffix -R1).
+- If the warehouse refuses an order, it returns to Back Office on hold with the reason, the invoice is withdrawn, and the booker sees why.
+- Tests: core.js, nf1.js, nf2r.js.

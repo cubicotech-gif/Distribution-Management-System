@@ -36,6 +36,7 @@ const NAV: Nav[] = [
   // Warehouse
   { href: "/receiving", label: "Inbound (GRN)", icon: PackageCheck, roles: ["warehouse"], badge: "receive" },
   { href: "/putaway", label: "Putaway", icon: ArrowDownToLine, roles: ["warehouse"], badge: "putaway" },
+  { href: "/confirm", label: "Confirm & load", icon: Truck, roles: ["warehouse"], badge: "pick" },
   { href: "/pick", label: "Pick & challan", icon: Truck, roles: ["warehouse"], badge: "pick" },
   { href: "/pack", label: "Pack & check", icon: PackageOpen, roles: ["warehouse"], badge: "pack" },
   { href: "/dispatch", label: "Dispatch", icon: Route, roles: ["warehouse"], badge: "dispatch" },

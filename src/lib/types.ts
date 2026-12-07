@@ -137,6 +137,9 @@ export interface Order {
   challanNo?: string;
   invoiceNo?: string;
   invoicedAt?: number;
+  invoicedTotal?: number; // what the customer was billed at approval; the invoice is corrected if the warehouse supplies less
+  invoiceFix?: { at: number; by: string; reason: string }; // warehouse supplied less than invoiced: back office must correct the invoice
+  refused?: { at: number; by: string; reason: string }; // warehouse could not supply this order at all
   tripId?: string;
   allocation?: Allocation[];
   needsOwner?: string[]; // reasons the owner must approve
