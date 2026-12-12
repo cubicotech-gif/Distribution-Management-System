@@ -14,6 +14,9 @@ Next.js (App Router) · TypeScript · Tailwind. Demo data is seeded and kept in 
 ## Keyboard
 `Ctrl+K` command palette · `J/K` move · `N` new order · `/` filter · `Enter` primary action
 
+## Hand-over
+See `docs/HANDOVER.md` for deployment on your own server (Docker or Node) and how to connect a database.
+
 ## Run
 ```bash
 npm install
